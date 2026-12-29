@@ -47,6 +47,10 @@
       "href": "/lab/tools/brace_calc/"
     },
     {
+      "label": "Bridge Rotation Explorer",
+      "href": "/lab/tools/bridge_rotation/"
+    },
+    {
       "label": "FIT Design Workspace",
       "href": "/lab/tools/fit_design/"
     },
