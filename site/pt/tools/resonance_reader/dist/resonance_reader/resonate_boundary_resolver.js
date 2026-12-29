@@ -1,4 +1,4 @@
-import { resonanceBoundaryDefaults } from "./resonate_boundary_defaults.js?rev=62152aa99b89";
+import { resonanceBoundaryDefaults } from "./resonate_boundary_defaults.js?rev=7b8b08ed5ec7";
 export function resonanceBoundaryResolveFromOverrides(overrides) {
     return {
         analysis: overrides.analysis || resonanceBoundaryDefaults.analysis,

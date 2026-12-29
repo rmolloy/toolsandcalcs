@@ -1,7 +1,7 @@
-import { recordingMenuLabelSet } from "./resonate_recording_menu.js?rev=62152aa99b89";
-import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=62152aa99b89";
-import { takeOverlayCaptureCurrentAndRender, takeOverlayControlsRender, } from "./resonate_take_overlay_controls.js?rev=62152aa99b89";
-import { takeOverlayPrepareNewCurrentState } from "./resonate_take_overlays.js?rev=62152aa99b89";
+import { recordingMenuLabelSet } from "./resonate_recording_menu.js?rev=7b8b08ed5ec7";
+import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=7b8b08ed5ec7";
+import { takeOverlayCaptureCurrentAndRender, takeOverlayControlsRender, } from "./resonate_take_overlay_controls.js?rev=7b8b08ed5ec7";
+import { takeOverlayPrepareNewCurrentState } from "./resonate_take_overlays.js?rev=7b8b08ed5ec7";
 export function bindImport(deps) {
     const btnImport = document.getElementById("btn_import");
     const fileInput = document.getElementById("file_input");

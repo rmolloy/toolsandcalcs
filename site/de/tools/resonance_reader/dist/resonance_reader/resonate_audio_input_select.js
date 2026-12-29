@@ -1,6 +1,6 @@
-import { settingsAudioInputDeviceIdRead, settingsAudioInputDeviceIdWrite, settingsAudioInputDevicesRead, } from "./resonate_audio_input_gateway.js?rev=62152aa99b89";
-import { SETTINGS_IDS } from "./resonate_settings_ids.js?rev=62152aa99b89";
-import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=62152aa99b89";
+import { settingsAudioInputDeviceIdRead, settingsAudioInputDeviceIdWrite, settingsAudioInputDevicesRead, } from "./resonate_audio_input_gateway.js?rev=7b8b08ed5ec7";
+import { SETTINGS_IDS } from "./resonate_settings_ids.js?rev=7b8b08ed5ec7";
+import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=7b8b08ed5ec7";
 export function settingsAudioInputBind() {
     settingsAudioInputSelectGet()?.addEventListener("change", (event) => {
         const select = event.currentTarget;

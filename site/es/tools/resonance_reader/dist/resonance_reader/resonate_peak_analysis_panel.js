@@ -1,14 +1,15 @@
-import { analyzeObservedRingdown } from "./resonate_ringdown_observed.js?rev=62152aa99b89";
-import { peakAnalysisSourceMeasureModeResolve } from "./resonate_mode_config.js?rev=62152aa99b89";
-import { refineParabolicPeak } from "./resonate_mode_detection.js?rev=62152aa99b89";
-import { externalModelDestinationResolveFromMeasureMode } from "./resonate_model_destination.js?rev=62152aa99b89";
-import { resonanceSpectrumSmoothingEnabled, resonanceSpectrumLineWidthResolve, resonanceTapAveragingEnabled, resonanceParabolicPeakRefineEnabled, } from "./resonate_debug_flags.js?rev=62152aa99b89";
-import { resolveColorHexFromRole, resolveColorRgbaFromRole } from "./resonate_color_roles.js?rev=62152aa99b89";
-import { stockMeasurementsPanelRender } from "./resonate_stock_measurements_panel.js?rev=62152aa99b89";
-import { stockPeakLabelsForSpecimen } from "./resonate_stock_peak_context.js?rev=62152aa99b89";
-import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=62152aa99b89";
-import { spectralQFromMode } from "./resonate_q_measurement.js?rev=62152aa99b89";
-import { reuseRingdownFit } from "./resonate_ringdown_cache.js?rev=62152aa99b89";
+import { decayEvents, instrumentPlayedRanges } from "./resonate_instrument_taps.js?rev=7b8b08ed5ec7";
+import { analyzeObservedRingdown } from "./resonate_ringdown_observed.js?rev=7b8b08ed5ec7";
+import { peakAnalysisSourceMeasureModeResolve } from "./resonate_mode_config.js?rev=7b8b08ed5ec7";
+import { refineParabolicPeak } from "./resonate_mode_detection.js?rev=7b8b08ed5ec7";
+import { externalModelDestinationResolveFromMeasureMode } from "./resonate_model_destination.js?rev=7b8b08ed5ec7";
+import { resonanceSpectrumSmoothingEnabled, resonanceSpectrumLineWidthResolve, resonanceTapAveragingEnabled, resonanceParabolicPeakRefineEnabled, } from "./resonate_debug_flags.js?rev=7b8b08ed5ec7";
+import { resolveColorHexFromRole, resolveColorRgbaFromRole } from "./resonate_color_roles.js?rev=7b8b08ed5ec7";
+import { stockMeasurementsPanelRender } from "./resonate_stock_measurements_panel.js?rev=7b8b08ed5ec7";
+import { stockPeakLabelsForSpecimen } from "./resonate_stock_peak_context.js?rev=7b8b08ed5ec7";
+import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=7b8b08ed5ec7";
+import { spectralQFromMode } from "./resonate_q_measurement.js?rev=7b8b08ed5ec7";
+import { reuseRingdownFit } from "./resonate_ringdown_cache.js?rev=7b8b08ed5ec7";
 const PEAK_RINGDOWN_DEFAULT_WINDOW_MS = 1200;
 const PEAK_RINGDOWN_MIN_WINDOW_MS = PEAK_RINGDOWN_DEFAULT_WINDOW_MS;
 const PEAK_RINGDOWN_MAX_WINDOW_MS = 3000;
@@ -126,7 +127,7 @@ export function peakAnalysisRingdownDataBuild(state, selectedMode) {
 function peakAnalysisRingdownFitReuse(state, selectedMode, input, api, adaptive) {
     return reuseRingdownFit(input.wave, [
         api.analyzeModeRingdown, api.transformComplex, api.fitDampedSinusoid, adaptive,
-        input.wave.length, input.provenance.sampleRate, JSON.stringify(state.tapSegments || []),
+        input.wave.length, input.provenance.sampleRate, JSON.stringify(decayEvents(state)),
         JSON.stringify(peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq)),
         adaptive ? null : JSON.stringify(peakAnalysisSpectrumReadFromState(state)),
     ], JSON.stringify([selectedMode.freq, input.selectedStart, input.provenance]), () => peakAnalysisRingdownFitCalculate(state, selectedMode, input, api, adaptive));
@@ -160,7 +161,7 @@ function peakAnalysisAdaptiveDataBuild(state, selectedMode, input, api) {
         buffer: input.buffer, wave: input.wave, sampleRate: input.provenance.sampleRate,
         targetFrequencyHz: selectedMode.freq, spectralWidthHz: input.provenance.bandwidthHz,
         neighborFrequencies: peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq),
-        taps: state.tapSegments || [], selectedStart: input.selectedStart, onsetSec: input.onsetSec,
+        taps: decayEvents(state), selectedStart: input.selectedStart, onsetSec: input.onsetSec,
     }, api);
     return { result, provenance: input.provenance };
 }
@@ -181,7 +182,7 @@ export function peakAnalysisRingdownRequestBuild(state, selectedMode) {
         targetFrequencyHz: selectedMode.freq,
         spectralWidthHz: window.provenance.bandwidthHz,
         neighborFrequencies: peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq),
-        taps: state.tapSegments || [], selectedStart: window.selectedStart, onsetSec: window.onsetSec,
+        taps: decayEvents(state), selectedStart: window.selectedStart, onsetSec: window.onsetSec,
         startSample: window.startSample, sampleCount: window.provenance.sampleCount,
         ...(adaptive ? {} : { spectrum: peakAnalysisSpectrumReadFromState(state) }),
     };
@@ -983,7 +984,9 @@ function peakAnalysisTapWindowResolve(state, sampleRate) {
         if (!tap)
             continue;
         const nextTap = peakAnalysisTapWindowBuild(taps[index + 1], index + 1, sampleRate);
-        return { ...tap, nextStart: nextTap?.start ?? null };
+        const pluck = instrumentPlayedRanges(state).find(range => range.start > tap.start);
+        const next = Math.min(nextTap?.start ?? Infinity, pluck?.start ?? Infinity);
+        return { ...tap, nextStart: Number.isFinite(next) ? next : null };
     }
     return null;
 }

@@ -1,5 +1,5 @@
-import { RESONANCE_TONELAB_DEFAULTS } from "./resonate_debug_flags.js?rev=62152aa99b89";
-import { SETTINGS_IDS } from "./resonate_settings_ids.js?rev=62152aa99b89";
+import { RESONANCE_TONELAB_DEFAULTS } from "./resonate_debug_flags.js?rev=7b8b08ed5ec7";
+import { SETTINGS_IDS } from "./resonate_settings_ids.js?rev=7b8b08ed5ec7";
 export function settingsDebugPatchBuild(name, value) {
     if (name === SETTINGS_IDS.profile)
         return settingsProfilePatchBuild(value);

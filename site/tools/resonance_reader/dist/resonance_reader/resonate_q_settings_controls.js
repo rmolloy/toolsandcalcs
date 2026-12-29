@@ -1,6 +1,6 @@
-import { qSettingsResolve } from "./resonate_q_settings.js?rev=62152aa99b89";
-import { settingsPipelineRefresh } from "./resonate_settings_refresh.js?rev=62152aa99b89";
-import { stockQSettingsAreApplicable } from "./resonate_q_view_policy.js?rev=62152aa99b89";
+import { qSettingsResolve } from "./resonate_q_settings.js?rev=7b8b08ed5ec7";
+import { settingsPipelineRefresh } from "./resonate_settings_refresh.js?rev=7b8b08ed5ec7";
+import { stockQSettingsAreApplicable } from "./resonate_q_view_policy.js?rev=7b8b08ed5ec7";
 const Q_FIELDS = { method: "settings_q_method", aggregation: "settings_q_aggregation" };
 export function qSettingsControlsBind(deps) {
     Object.entries(Q_FIELDS).forEach(([field, id]) => {

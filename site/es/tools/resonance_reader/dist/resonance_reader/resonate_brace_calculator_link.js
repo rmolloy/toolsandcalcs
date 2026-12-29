@@ -1,4 +1,4 @@
-import { braceStockMaterialBuildFromMeasurements, } from "./resonate_brace_stock_material.js?rev=62152aa99b89";
+import { braceStockMaterialBuildFromMeasurements, } from "./resonate_brace_stock_material.js?rev=7b8b08ed5ec7";
 const MODE_TO_PARAM = {
     long: "long",
     cross: "cross",

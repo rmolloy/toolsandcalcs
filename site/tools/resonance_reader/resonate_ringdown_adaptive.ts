@@ -8,7 +8,7 @@ export type RingdownMath = {
   transformComplex: ComplexTransform;
   fitDampedSinusoid: (args: {
     signal: ArrayLike<number>; sampleRate: number; targetFrequencyHz: number;
-    fitStartSec: number; fitEndSec: number; initialTau?: number | null;
+    fitStartSec: number; fitEndSec: number; initialTau?: number | null; refineDecayRate?: boolean;
   }) => DampedFit;
 };
 export type AdaptiveRingdownInput = {
@@ -38,15 +38,17 @@ export function analyzeAdaptiveRingdown(input: AdaptiveRingdownInput, math: Ring
   });
   const fit = fitSelectedWindow(isolated.response, input, window, math);
   const variation = fit.tau ? bandwidthSensitivity(input, window, math, isolate, fit.tau) : null;
+  // Subtracting 1 from the ratio can put an exact 15% change one floating-point step over the limit.
+  const filterSensitive = variation !== null && variation - 0.15 > Number.EPSILON;
   const flags = [
     ...(noise.status === "measured" ? [] : [`noise_${noise.status}`]),
     ...(window.rejection ? [window.rejection] : []),
     ...(window.endReason === "recording_end" ? ["observation_truncated"] : []),
     ...(band.overlap ? ["overlapping_modes"] : []),
-    ...(variation !== null && variation > 0.15 ? ["filter_sensitive"] : []),
+    ...(filterSensitive ? ["filter_sensitive"] : []),
     ...(!fit.r2 || fit.r2 < 0.85 ? ["unstable_decay"] : []),
   ];
-  const rejected = Boolean(window.rejection || band.overlap || !fit.tau || !fit.r2 || fit.r2 < 0.85 || (variation !== null && variation > 0.15));
+  const rejected = Boolean(window.rejection || band.overlap || !fit.tau || !fit.r2 || fit.r2 < 0.85 || filterSensitive);
   const preview = responsePreview(isolated, input.sampleRate);
   return {
     ...preview, f0: input.targetFrequencyHz, tau: rejected ? null : fit.tau,
@@ -65,7 +67,7 @@ function fitSelectedWindow(response: ArrayLike<number>, input: AdaptiveRingdownI
   if (window.rejection) return { frequencyHz: null, tau: null, r2: null, slope: null };
   return math.fitDampedSinusoid({
     signal: response, sampleRate: input.sampleRate, targetFrequencyHz: input.targetFrequencyHz,
-    fitStartSec: window.startSec, fitEndSec: window.endSec, initialTau: window.tau,
+    fitStartSec: window.startSec, fitEndSec: window.endSec, initialTau: window.tau, refineDecayRate: true,
   });
 }
 

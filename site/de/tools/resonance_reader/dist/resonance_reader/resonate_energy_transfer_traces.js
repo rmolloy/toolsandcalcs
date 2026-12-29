@@ -1,6 +1,6 @@
-import { resolveColorRgbaFromRole } from "./resonate_color_roles.js?rev=62152aa99b89";
-import { resonanceSpectrumLineWidthResolve } from "./resonate_debug_flags.js?rev=62152aa99b89";
-import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=62152aa99b89";
+import { resolveColorRgbaFromRole } from "./resonate_color_roles.js?rev=7b8b08ed5ec7";
+import { resonanceSpectrumLineWidthResolve } from "./resonate_debug_flags.js?rev=7b8b08ed5ec7";
+import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=7b8b08ed5ec7";
 const ENERGY_COLORS = {
     fundamental: resolveColorRgbaFromRole("stringFundamental", 0.9),
     secondPartial: resolveColorRgbaFromRole("secondPartial", 0.9),

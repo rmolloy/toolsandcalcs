@@ -71,14 +71,9 @@ const plateThicknessRuntimeMessages = Object.freeze({
     targetFreq: 75         // Hz
   } as const;
 
-  const bodyPresetGeometry = {
-    gore_medium_ss: { bodyLength: 490, lowerBout: 390 },
-    obrien_om_ss: { bodyLength: 494, lowerBout: 381 },
-    martin_om_ss: { bodyLength: 492, lowerBout: 381 },
-    obrien_classical: { bodyLength: 494, lowerBout: 365 },
-  } as const;
+  const bodyPresetGeometry = readSharedBodyPresetGeometry();
 
-  type BodyPresetKey = keyof typeof bodyPresetGeometry;
+  type BodyPresetKey = string;
 
   type DefaultKey = keyof typeof defaults;
 
@@ -180,20 +175,7 @@ const plateThicknessRuntimeMessages = Object.freeze({
     persistPlateThicknessPerTabSession();
 
     try {
-      const raw = readInputs();
-      const mapped = {
-        bodyLength: (raw.body_length ?? 0) / 1000,
-        lowerBout: (raw.lower_bout ?? 0) / 1000,
-        panelMass: (raw.panel_mass ?? 0) / 1000,
-        panelHeight: (raw.panel_height ?? 0) / 1000,
-        panelLength: (raw.panel_length ?? 0) / 1000,
-        panelWidth: (raw.panel_width ?? 0) / 1000,
-        longFreq: raw.long_freq,
-        crossFreq: raw.cross_freq,
-        twistFreq: raw.twist_freq,
-        targetFreq: raw.target_freq
-      };
-      const result = calc.computePlateSolution(mapped);
+      const result = calc.computePlateSolution(calc.plateInputsFromBenchFields(readInputs()));
       setResults(result);
     } catch (error) {
       setError(readCalculationErrorMessage(error));
@@ -221,6 +203,14 @@ const plateThicknessRuntimeMessages = Object.freeze({
     restorePlateThicknessPerTabSession();
     applyQueryParams();
     run();
+  }
+
+  function readSharedBodyPresetGeometry(): Record<string, { bodyLength: number; lowerBout: number }> {
+    const sharedPresets = (window as any).BodyPresetGeometry?.bodyPresetGeometry;
+    if (!sharedPresets) {
+      throw new Error("Body preset geometry unavailable. Ensure body_preset_geometry.js is loaded before main.js.");
+    }
+    return sharedPresets;
   }
 
   function applySelectedBodyPreset() {

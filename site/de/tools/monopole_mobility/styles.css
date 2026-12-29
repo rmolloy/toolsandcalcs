@@ -1,5 +1,5 @@
-@import url("../common/styles.css?rev=62152aa99b89");
-@import url("../common/theme_resonance_shared.css?rev=62152aa99b89");
+@import url("../common/styles.css?rev=7b8b08ed5ec7");
+@import url("../common/theme_resonance_shared.css?rev=7b8b08ed5ec7");
 
 :root {
   --tl-topbar-h: 0px;
@@ -80,11 +80,6 @@ main {
   }
 }
 
-body[data-monopole-save-mode="offline"] #monopole_mode_controls,
-body[data-monopole-save-mode="offline"] #status {
-  display: none;
-}
-
 .help-accordion summary {
   display: flex;
   gap: 8px;
@@ -156,6 +151,7 @@ body[data-monopole-save-mode="offline"] #status {
 .mode-btn.active {
   border-color: var(--mm-accent);
   background: var(--mm-surface-4);
+  color: var(--mm-text);
   box-shadow: 0 0 0 1px var(--mm-focus-ring);
 }
 

@@ -1,5 +1,5 @@
-import { adaptParamsToSolver, computeResponseSafe } from "./resonate_solver_fit.js?rev=62152aa99b89";
-import { seriesValuesSampleAtFrequencies } from "../common/series_sampling.js?rev=62152aa99b89";
+import { adaptParamsToSolver, computeResponseSafe } from "./resonate_solver_fit.js?rev=7b8b08ed5ec7";
+import { seriesValuesSampleAtFrequencies } from "../common/series_sampling.js?rev=7b8b08ed5ec7";
 export function responseOverlayFromSolver(rawParams, freqs) {
     const resp = computeResponseSafe(adaptParamsToSolver(rawParams));
     if (!resp?.total?.length)

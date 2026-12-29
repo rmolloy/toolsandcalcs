@@ -25,11 +25,25 @@ const referenceInput = {
 };
 const allFrets = Array.from({ length: 18 }, (_, index) => index + 1);
 
+test("a level string on the fret plane has zero extension at fret one", () => {
+  const input = { ...referenceInput, actionByFretMm: [0, 0], fingerRestDeflectionMm: 0 };
+  assert.equal(calculateGoreBookFretState(input, 1, 0, 0).pathExtensionMm, 0);
+});
+
+test("a level string 0.4 mm above the frets stretches from the fixed nut to fret one", () => {
+  const heightMm = 0.4;
+  const input = { ...referenceInput, actionByFretMm: [heightMm, heightMm], fingerRestDeflectionMm: 0 };
+  const saddleSpanMm = input.scaleLengthMm * 2 ** (-1 / 12);
+  const nutSpanMm = input.scaleLengthMm - saddleSpanMm;
+  const expectedPathMm = Math.hypot(nutSpanMm, heightMm) + Math.hypot(saddleSpanMm, heightMm);
+  assert.ok(Math.abs(calculateGoreBookFrettedPathMm(input, 1, 0, 0) - expectedPathMm) < 1e-10);
+});
+
 test("the book optimizer minimizes absolute stopped-length error (4.7-37)", () => {
   const result = optimizeGoreBookCompensation({ input: referenceInput, fretNumbers: allFrets });
   assert.ok(Math.abs(result.nutCompensationMm - 0.541352) < 1e-4);
   assert.ok(Math.abs(result.saddleCompensationMm - 0.781378) < 1e-4);
-  assert.ok(Math.abs(result.totalAbsoluteLengthErrorMm - 0.070650) < 1e-4);
+  assert.ok(Math.abs(result.totalAbsoluteLengthErrorMm - 0.018402) < 1e-4);
   // Any perturbation of the optimum must not reduce the 4.7-37 objective.
   for (const [dNut, dSaddle] of [[0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]]) {
     const perturbed = calculateGoreBookTotalAbsoluteLengthErrorMm(

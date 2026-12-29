@@ -58,12 +58,7 @@ const plateThicknessRuntimeMessages = Object.freeze({
         twistFreq: 42, // Hz
         targetFreq: 75 // Hz
     };
-    const bodyPresetGeometry = {
-        gore_medium_ss: { bodyLength: 490, lowerBout: 390 },
-        obrien_om_ss: { bodyLength: 494, lowerBout: 381 },
-        martin_om_ss: { bodyLength: 492, lowerBout: 381 },
-        obrien_classical: { bodyLength: 494, lowerBout: 365 },
-    };
+    const bodyPresetGeometry = readSharedBodyPresetGeometry();
     const fields = {};
     document.querySelectorAll("[data-field]").forEach((input) => {
         const key = input.dataset.field;
@@ -171,23 +166,9 @@ const plateThicknessRuntimeMessages = Object.freeze({
         }
     }
     function run() {
-        var _a, _b, _c, _d, _e, _f;
         persistPlateThicknessPerTabSession();
         try {
-            const raw = readInputs();
-            const mapped = {
-                bodyLength: ((_a = raw.body_length) !== null && _a !== void 0 ? _a : 0) / 1000,
-                lowerBout: ((_b = raw.lower_bout) !== null && _b !== void 0 ? _b : 0) / 1000,
-                panelMass: ((_c = raw.panel_mass) !== null && _c !== void 0 ? _c : 0) / 1000,
-                panelHeight: ((_d = raw.panel_height) !== null && _d !== void 0 ? _d : 0) / 1000,
-                panelLength: ((_e = raw.panel_length) !== null && _e !== void 0 ? _e : 0) / 1000,
-                panelWidth: ((_f = raw.panel_width) !== null && _f !== void 0 ? _f : 0) / 1000,
-                longFreq: raw.long_freq,
-                crossFreq: raw.cross_freq,
-                twistFreq: raw.twist_freq,
-                targetFreq: raw.target_freq
-            };
-            const result = calc.computePlateSolution(mapped);
+            const result = calc.computePlateSolution(calc.plateInputsFromBenchFields(readInputs()));
             setResults(result);
         }
         catch (error) {
@@ -214,6 +195,14 @@ const plateThicknessRuntimeMessages = Object.freeze({
         restorePlateThicknessPerTabSession();
         applyQueryParams();
         run();
+    }
+    function readSharedBodyPresetGeometry() {
+        var _a;
+        const sharedPresets = (_a = window.BodyPresetGeometry) === null || _a === void 0 ? void 0 : _a.bodyPresetGeometry;
+        if (!sharedPresets) {
+            throw new Error("Body preset geometry unavailable. Ensure body_preset_geometry.js is loaded before main.js.");
+        }
+        return sharedPresets;
     }
     function applySelectedBodyPreset() {
         if (!bodyPresetSelect)

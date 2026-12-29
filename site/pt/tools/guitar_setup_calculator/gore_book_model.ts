@@ -101,13 +101,13 @@ export function calculateGoreBookFrettedPathMm(
   const previousFret = fretNumber - 1;
   const previousPositionMm = nutReferencedPositionMm(previousFret);
   const currentPositionMm = nutReferencedPositionMm(fretNumber);
-  const previousClearanceMm = input.actionByFretMm[previousFret];
+  const previousDropMm = supportDisplacementFromOpenStringMm(input, previousFret);
   const currentClearanceMm = input.actionByFretMm[fretNumber];
 
   // 4.7-25: nut to the previous support; zero when the previous support is the nut.
   const nutSegmentMm = fretNumber === 1
     ? 0
-    : Math.hypot(previousPositionMm, previousClearanceMm);
+    : Math.hypot(previousPositionMm, previousDropMm);
 
   // 4.7-27 through 4.7-30: the finger segment between the adjacent supports.
   const spacingMm = currentPositionMm - previousPositionMm;
@@ -115,13 +115,17 @@ export function calculateGoreBookFrettedPathMm(
   const fingerDeflectionMm = input.fingerRestDeflectionMm
     * input.playerPressureFactor
     * (spacingMm / firstFretSpacingMm);
-  const halfContactMm = 0.5 * Math.hypot(spacingMm, currentClearanceMm - previousClearanceMm);
+  const halfContactMm = 0.5 * Math.hypot(spacingMm, currentClearanceMm - previousDropMm);
   const fingerSegmentMm = 2 * Math.hypot(fingerDeflectionMm, halfContactMm);
 
   // 4.7-26: played fret to the compensated saddle.
   const saddleSegmentMm = Math.hypot(speakingLengthMm - currentPositionMm, currentClearanceMm);
 
   return nutSegmentMm + fingerSegmentMm + saddleSegmentMm;
+}
+
+function supportDisplacementFromOpenStringMm(input: GoreBookStringInput, supportFret: number): number {
+  return supportFret === 0 ? 0 : input.actionByFretMm[supportFret];
 }
 
 /** Equations 4.7-24 and 4.7-31 through 4.7-36 for one fret. */

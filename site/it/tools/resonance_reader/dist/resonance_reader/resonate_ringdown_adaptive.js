@@ -1,6 +1,6 @@
-import { estimateLocalModalNoise } from "./resonate_ringdown_noise.js?rev=62152aa99b89";
-import { selectDecayWindow } from "./resonate_ringdown_fit_window.js?rev=62152aa99b89";
-import { isolateAnalyticMode, selectIsolationBand } from "./resonate_ringdown_isolation.js?rev=62152aa99b89";
+import { estimateLocalModalNoise } from "./resonate_ringdown_noise.js?rev=7b8b08ed5ec7";
+import { selectDecayWindow } from "./resonate_ringdown_fit_window.js?rev=7b8b08ed5ec7";
+import { isolateAnalyticMode, selectIsolationBand } from "./resonate_ringdown_isolation.js?rev=7b8b08ed5ec7";
 export function analyzeAdaptiveRingdown(input, math) {
     assertValidInput(input);
     const band = selectIsolationBand(input.targetFrequencyHz, input.spectralWidthHz, input.neighborFrequencies);
@@ -13,15 +13,17 @@ export function analyzeAdaptiveRingdown(input, math) {
     });
     const fit = fitSelectedWindow(isolated.response, input, window, math);
     const variation = fit.tau ? bandwidthSensitivity(input, window, math, isolate, fit.tau) : null;
+    // Subtracting 1 from the ratio can put an exact 15% change one floating-point step over the limit.
+    const filterSensitive = variation !== null && variation - 0.15 > Number.EPSILON;
     const flags = [
         ...(noise.status === "measured" ? [] : [`noise_${noise.status}`]),
         ...(window.rejection ? [window.rejection] : []),
         ...(window.endReason === "recording_end" ? ["observation_truncated"] : []),
         ...(band.overlap ? ["overlapping_modes"] : []),
-        ...(variation !== null && variation > 0.15 ? ["filter_sensitive"] : []),
+        ...(filterSensitive ? ["filter_sensitive"] : []),
         ...(!fit.r2 || fit.r2 < 0.85 ? ["unstable_decay"] : []),
     ];
-    const rejected = Boolean(window.rejection || band.overlap || !fit.tau || !fit.r2 || fit.r2 < 0.85 || (variation !== null && variation > 0.15));
+    const rejected = Boolean(window.rejection || band.overlap || !fit.tau || !fit.r2 || fit.r2 < 0.85 || filterSensitive);
     const preview = responsePreview(isolated, input.sampleRate);
     return {
         ...preview, f0: input.targetFrequencyHz, tau: rejected ? null : fit.tau,
@@ -40,7 +42,7 @@ function fitSelectedWindow(response, input, window, math) {
         return { frequencyHz: null, tau: null, r2: null, slope: null };
     return math.fitDampedSinusoid({
         signal: response, sampleRate: input.sampleRate, targetFrequencyHz: input.targetFrequencyHz,
-        fitStartSec: window.startSec, fitEndSec: window.endSec, initialTau: window.tau,
+        fitStartSec: window.startSec, fitEndSec: window.endSec, initialTau: window.tau, refineDecayRate: true,
     });
 }
 function bandwidthSensitivity(input, window, math, isolate, tau) {

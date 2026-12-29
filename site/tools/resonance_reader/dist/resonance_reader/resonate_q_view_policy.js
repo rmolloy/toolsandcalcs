@@ -1,7 +1,11 @@
-import { measureModeNormalize } from "./resonate_mode_config.js?rev=62152aa99b89";
-import { resolveQForModeCards, spectralQFromMode } from "./resonate_q_measurement.js?rev=62152aa99b89";
-import { qSettingsResolve } from "./resonate_q_settings.js?rev=62152aa99b89";
+import { measureModeNormalize } from "./resonate_mode_config.js?rev=7b8b08ed5ec7";
+import { resolveQForModeCards, spectralQFromMode } from "./resonate_q_measurement.js?rev=7b8b08ed5ec7";
+import { qSettingsResolve } from "./resonate_q_settings.js?rev=7b8b08ed5ec7";
 export function resolveQForViewModeCards(state, cards, fit) {
+    if (state.measureMode === "guitar") {
+        const qSettings = { method: "decay", aggregation: "median" };
+        return resolveQForModeCards({ ...state, qSettings }, cards, fit);
+    }
     if (stockQSettingsAreApplicable(state) && qSettingsResolve(state).method === "decay")
         return resolveQForModeCards(state, cards, fit);
     if (measureModeNormalize(state.measureMode) === "peak_analysis")

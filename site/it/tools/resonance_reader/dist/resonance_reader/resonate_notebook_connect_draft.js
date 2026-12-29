@@ -1,6 +1,6 @@
-import { renderPayloadBuildFromState } from "./resonate_render_events.js?rev=62152aa99b89";
-import { stockMeasurementsEvidenceBuild } from "./resonate_stock_measurements.js?rev=62152aa99b89";
-import { qSettingsResolve } from "./resonate_q_settings.js?rev=62152aa99b89";
+import { renderPayloadBuildFromState } from "./resonate_render_events.js?rev=7b8b08ed5ec7";
+import { stockMeasurementsEvidenceBuild } from "./resonate_stock_measurements.js?rev=7b8b08ed5ec7";
+import { qSettingsResolve } from "./resonate_q_settings.js?rev=7b8b08ed5ec7";
 const RESONANCE_NOTEBOOK_CONNECT_DRAFT_KEY = "resonanceNotebookConnectDraft";
 export function persistResonanceNotebookConnectDraft(runtime, state, recordingLabel) {
     const storage = readResonanceNotebookConnectDraftStorage(runtime);

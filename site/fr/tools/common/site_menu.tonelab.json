@@ -47,6 +47,10 @@
       "href": "/fr/lab/tools/brace_calc/"
     },
     {
+      "label": "Explorateur de rotation du chevalet",
+      "href": "/fr/lab/tools/bridge_rotation/"
+    },
+    {
       "label": "Espace de conception FIT",
       "href": "/fr/lab/tools/fit_design/"
     },

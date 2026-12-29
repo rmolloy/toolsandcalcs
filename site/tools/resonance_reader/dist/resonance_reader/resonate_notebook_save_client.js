@@ -1,5 +1,5 @@
-import "../common/notebook_rpc_client.js?rev=62152aa99b89";
-import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=62152aa99b89";
+import "../common/notebook_rpc_client.js?rev=7b8b08ed5ec7";
+import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=7b8b08ed5ec7";
 export async function listNotebookSubjectsForResonanceSave(workbookId) {
     return await readSharedNotebookRpcClient().listNotebookSubjects(workbookId);
 }

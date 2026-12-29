@@ -1,4 +1,4 @@
-import { detectTaps } from "./resonate_transient_detection.js?rev=62152aa99b89";
+import { detectTaps } from "./resonate_transient_detection.js?rev=7b8b08ed5ec7";
 function waveformSliceBuildFromState(state) {
     const src = state?.currentWave;
     if (!src)

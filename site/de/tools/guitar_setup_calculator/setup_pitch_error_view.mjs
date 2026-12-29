@@ -1,4 +1,4 @@
-import { createPitchErrorSpacing } from './setup_pitch_error_plot.mjs?rev=62152aa99b89';
+import { createPitchErrorSpacing } from './setup_pitch_error_plot.mjs?rev=7b8b08ed5ec7';
 
 export function createPitchErrorView({ document, plotly, plot, messages, redraw }) {
   const dialog = document.getElementById('pitch_error_settings');

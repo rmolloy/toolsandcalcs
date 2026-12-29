@@ -115,6 +115,22 @@ Panel thickness calculator core math. Shared between the UI and Vitest.
             ELoverEC: material.ELoverEC,
         };
     }
+    // Bench fields are canonical millimetres, grams and hertz, keyed as the page stores them.
+    function plateInputsFromBenchFields(benchFields) {
+        var _a, _b, _c, _d, _e, _f;
+        return {
+            bodyLength: ((_a = benchFields.body_length) !== null && _a !== void 0 ? _a : 0) / 1000,
+            lowerBout: ((_b = benchFields.lower_bout) !== null && _b !== void 0 ? _b : 0) / 1000,
+            panelMass: ((_c = benchFields.panel_mass) !== null && _c !== void 0 ? _c : 0) / 1000,
+            panelHeight: ((_d = benchFields.panel_height) !== null && _d !== void 0 ? _d : 0) / 1000,
+            panelLength: ((_e = benchFields.panel_length) !== null && _e !== void 0 ? _e : 0) / 1000,
+            panelWidth: ((_f = benchFields.panel_width) !== null && _f !== void 0 ? _f : 0) / 1000,
+            longFreq: benchFields.long_freq,
+            crossFreq: benchFields.cross_freq,
+            twistFreq: benchFields.twist_freq,
+            targetFreq: benchFields.target_freq,
+        };
+    }
     const PlateThickness = {
         calculateDensity,
         calculateYoungsModulus,
@@ -122,6 +138,7 @@ Panel thickness calculator core math. Shared between the UI and Vitest.
         computePlateMaterialPropertiesFromMeasurements,
         calculateTargetFrequency,
         computePlateSolution,
+        plateInputsFromBenchFields,
     };
     (typeof window !== "undefined" ? window : globalThis).PlateThickness = PlateThickness;
     if (typeof module !== "undefined" && module.exports) {

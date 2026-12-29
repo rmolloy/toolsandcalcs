@@ -177,6 +177,9 @@ var ResonanceReaderEngine = (() => {
     energyTransferXAxisTitle: "Seconds from selected window start",
     energyTransferYAxisTitle: "Relative band energy",
     importFailedStatus: "Import failed. Try a short WAV/AIFF file.",
+    clippingRecording: "Possible clipping.",
+    clippingTaps: "Possible clipping in {count} of {total} taps.",
+    clippingAdvice: "Lower the input gain and record again.",
     importLoadedStatus: "Loaded.",
     importLoadingTemplate: "Loading {fileName}...",
     flexuralRigidityDefaultSource: "Brace stock measurement",
@@ -551,6 +554,293 @@ var ResonanceReaderEngine = (() => {
   }
   function modeProfileResolveFromState(state) {
     return modeProfileResolveFromMeasureMode(peakAnalysisSourceMeasureModeResolve(state));
+  }
+
+  // tools/resonance_reader/resonate_played_note_rule.ts
+  var PLAYED_NOTE_PARTIALS_CHECKED = 3;
+  var PLAYED_NOTE_PARTIALS_REQUIRED = 2;
+  var PLAYED_NOTE_PARTIAL_FLOOR_DB = -20;
+  var PARTIAL_SEARCH_REACH_RATIO = 0.02;
+  function peakMagnitudeResolveNearFrequency(freqs, mags, frequencyHz) {
+    let peakMagnitude = 0;
+    for (let index = 0; index < freqs.length; index += 1) {
+      const isNear = Math.abs(freqs[index] - frequencyHz) <= frequencyHz * PARTIAL_SEARCH_REACH_RATIO;
+      peakMagnitude = isNear ? Math.max(peakMagnitude, mags[index]) : peakMagnitude;
+    }
+    return peakMagnitude;
+  }
+  function strongestMagnitudeResolve(mags) {
+    return Array.from(mags).reduce((strongest, magnitude) => Math.max(strongest, magnitude), 0);
+  }
+  function partialLevelsDbResolveFromSpectrum(freqs, mags, fundamentalHz) {
+    const strongest = strongestMagnitudeResolve(mags);
+    const partialNumbers = Array.from({ length: PLAYED_NOTE_PARTIALS_CHECKED }, (_unused, index) => index + 1);
+    return partialNumbers.map((partialNumber) => {
+      const magnitude = peakMagnitudeResolveNearFrequency(freqs, mags, fundamentalHz * partialNumber);
+      return 20 * Math.log10(magnitude / strongest);
+    });
+  }
+  function spectrumShowsPlayedNote(freqs, mags, fundamentalHz) {
+    if (!Number.isFinite(fundamentalHz)) return false;
+    const partialLevelsDb = partialLevelsDbResolveFromSpectrum(freqs, mags, fundamentalHz);
+    const strongPartials = partialLevelsDb.filter((levelDb) => levelDb >= PLAYED_NOTE_PARTIAL_FLOOR_DB);
+    if (strongPartials.length < PLAYED_NOTE_PARTIALS_REQUIRED) return false;
+    if (strongPartials.length === PLAYED_NOTE_PARTIALS_CHECKED) return true;
+    return !hasStrongLowerMode(freqs, mags, fundamentalHz);
+  }
+  function hasStrongLowerMode(freqs, mags, pitch) {
+    const floor = strongestMagnitudeResolve(mags) * 10 ** (PLAYED_NOTE_PARTIAL_FLOOR_DB / 20);
+    return Array.from(freqs).some((hz, index) => hz >= pitch / 4 && hz <= pitch * 0.75 && mags[index] >= floor);
+  }
+
+  // tools/resonance_reader/resonate_tap_windows.ts
+  var TAP_SPECTRUM_SECONDS = 0.35;
+  function playedWindows(notes, rate) {
+    return notes.filter((note) => note.played).map((note) => ({
+      start: Math.floor(note.startMs * rate / 1e3),
+      end: Math.ceil(note.endMs * rate / 1e3)
+    }));
+  }
+  function independentTaps(taps, played, rate) {
+    const size = Math.round(rate * TAP_SPECTRUM_SECONDS);
+    return taps.filter((tap) => !played.some((note) => tap.start < note.end && tap.start + size > note.start));
+  }
+
+  // tools/resonance_reader/resonate_instrument_taps.ts
+  async function playedRangesFromSegments(notes, rate) {
+    const engine = globalThis.window?.createFftEngine?.({});
+    if (!engine?.magnitude) return [];
+    const played = [];
+    for (const slice of notes.slices) {
+      const pitch = notes.results.find((result) => result.id === slice.id)?.f0;
+      if (!Number.isFinite(pitch)) continue;
+      const spectrum = await engine.magnitude(slice.samples, rate, { maxFreq: 1200, window: "hann" });
+      if (spectrumShowsPlayedNote(spectrum.freqs, spectrum.mags, pitch)) played.push({ ...slice, played: true });
+    }
+    return playedWindows(played, rate);
+  }
+  function instrumentPlayedRanges(state) {
+    if (peakAnalysisSourceMeasureModeResolve(state) !== "guitar") return [];
+    return state.playedRanges || [];
+  }
+  function eligibleTapIndexes(state) {
+    const taps = state.tapSegments || [];
+    const accepted = new Set(independentTaps(taps, instrumentPlayedRanges(state), state.currentWave?.sampleRate));
+    return taps.map((_, index) => index).filter((index) => accepted.has(taps[index]));
+  }
+  function decayEvents(state) {
+    const taps = state.tapSegments || [];
+    const played = instrumentPlayedRanges(state);
+    if (!played.length) return taps;
+    const independent = independentTaps(taps, played, state.currentWave.sampleRate);
+    return [...independent, ...played].sort((a, b) => a.start - b.start);
+  }
+
+  // tools/resonance_reader/resonate_note_segmentation.ts
+  var NOTE_F0_MIN = 60;
+  var NOTE_F0_MAX = 450;
+  var NOTE_F0_MAX_FREQ = 1e3;
+  var NOTE_SEGMENTATION_OPTIONS = {};
+  var NOTE_F0_HARMONIC_COUNT = 5;
+  var NOTE_F0_HARMONIC_DECAY_BASE = 0.9;
+  var NOTE_F0_SUBHARMONIC_DIVISORS = [1, 2, 3, 4];
+  var NOTE_F0_HPS_SETTINGS = {
+    hpsDownsample: 2,
+    hpsHarmonics: 4,
+    f0Min: NOTE_F0_MIN,
+    f0Max: NOTE_F0_MAX
+  };
+  var NOTE_F0_OCTAVE_CORRECTION_MIN_HZ = 170;
+  var NOTE_F0_OCTAVE_CORRECTION_LOW_MAX_HZ = 130;
+  var NOTE_F0_OCTAVE_CORRECTION_RATIO_MAX = 0.75;
+  function localPeakIndexesResolveInBand(freqs, mags, minHz, maxHz) {
+    const peakIndexes = [];
+    for (let i = 0; i < freqs.length; i += 1) {
+      const f = freqs[i];
+      if (!Number.isFinite(f) || f < minHz || f > maxHz) continue;
+      const v = mags[i];
+      if (!Number.isFinite(v)) continue;
+      const prev = mags[i - 1] ?? Number.NEGATIVE_INFINITY;
+      const next = mags[i + 1] ?? Number.NEGATIVE_INFINITY;
+      if (v >= prev && v >= next) peakIndexes.push(i);
+    }
+    return peakIndexes;
+  }
+  function nearestIndexResolveForFrequency(freqs, targetHz) {
+    let bestIndex = -1;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < freqs.length; i += 1) {
+      const freq = freqs[i];
+      if (!Number.isFinite(freq)) continue;
+      const distance = Math.abs(freq - targetHz);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = i;
+      }
+    }
+    return bestIndex;
+  }
+  function harmonicWeightResolve(index) {
+    if (index === 1) return 0.35;
+    return 1 / Math.pow(index, NOTE_F0_HARMONIC_DECAY_BASE);
+  }
+  function harmonicMagnitudeResolve(freqs, mags, frequencyHz) {
+    const nearestIndex = nearestIndexResolveForFrequency(freqs, frequencyHz);
+    if (nearestIndex < 0) return null;
+    const magnitude = mags[nearestIndex];
+    return Number.isFinite(magnitude) ? magnitude : null;
+  }
+  function harmonicScoreResolve(freqs, mags, fundamentalHz) {
+    let score = 0;
+    for (let harmonic = 1; harmonic <= NOTE_F0_HARMONIC_COUNT; harmonic += 1) {
+      const harmonicHz = fundamentalHz * harmonic;
+      const magnitude = harmonicMagnitudeResolve(freqs, mags, harmonicHz);
+      if (!Number.isFinite(magnitude)) continue;
+      score += magnitude * harmonicWeightResolve(harmonic);
+    }
+    return score;
+  }
+  function subharmonicCandidatesResolveFromPeakFrequency(peakFrequencyHz, minHz, maxHz) {
+    const candidates = [];
+    NOTE_F0_SUBHARMONIC_DIVISORS.forEach((divisor) => {
+      const candidate = peakFrequencyHz / divisor;
+      if (!Number.isFinite(candidate) || candidate < minHz || candidate > maxHz) return;
+      candidates.push(candidate);
+    });
+    return candidates;
+  }
+  function candidateFrequenciesResolveFromPeakIndexes(peakIndexes, freqs, minHz, maxHz) {
+    const seen = /* @__PURE__ */ new Set();
+    const candidates = [];
+    peakIndexes.forEach((peakIndex) => {
+      const peakFrequency = freqs[peakIndex];
+      if (!Number.isFinite(peakFrequency)) return;
+      const subharmonics = subharmonicCandidatesResolveFromPeakFrequency(peakFrequency, minHz, maxHz);
+      subharmonics.forEach((candidate) => {
+        const key = Math.round(candidate * 100);
+        if (seen.has(key)) return;
+        seen.add(key);
+        candidates.push(candidate);
+      });
+    });
+    return candidates;
+  }
+  function fundamentalFrequencyResolveFromSpectrum(freqs, mags, minHz, maxHz) {
+    const peakIndexes = localPeakIndexesResolveInBand(freqs, mags, minHz, maxHz);
+    if (!peakIndexes.length) return null;
+    const candidates = candidateFrequenciesResolveFromPeakIndexes(peakIndexes, freqs, minHz, maxHz);
+    if (!candidates.length) return null;
+    let bestFrequency = null;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    candidates.forEach((candidateFrequency) => {
+      const score = harmonicScoreResolve(freqs, mags, candidateFrequency);
+      if (score > bestScore || score === bestScore && (bestFrequency === null || candidateFrequency < bestFrequency)) {
+        bestScore = score;
+        bestFrequency = candidateFrequency;
+      }
+    });
+    return bestFrequency;
+  }
+  function f0HpsCandidatesResolveFromSpectrum(freqs, mags, hpsHarmonics) {
+    const products = mags.slice();
+    for (let harmonic = 2; harmonic <= hpsHarmonics; harmonic += 1) {
+      for (let i = 0; i < products.length; i += 1) {
+        const multipliedIndex = Math.floor(i * harmonic);
+        products[i] *= multipliedIndex < mags.length ? mags[multipliedIndex] : 0.5;
+      }
+    }
+    return products;
+  }
+  function peakIndexResolveFromSeries(series) {
+    let bestIndex = 0;
+    let bestValue = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < series.length; i += 1) {
+      if (series[i] > bestValue) {
+        bestValue = series[i];
+        bestIndex = i;
+      }
+    }
+    return bestIndex;
+  }
+  function peakIndexParabolicRefine(series, peakIndex) {
+    if (peakIndex <= 0 || peakIndex >= series.length - 1) return peakIndex;
+    const left = series[peakIndex - 1];
+    const mid = series[peakIndex];
+    const right = series[peakIndex + 1];
+    const denominator = left - 2 * mid + right;
+    if (Math.abs(denominator) <= 1e-9) return peakIndex;
+    const delta = 0.5 * (left - right) / denominator;
+    return peakIndex + Math.max(-1.5, Math.min(1.5, delta));
+  }
+  function f0HarmonicRefineFromCandidate(candidateHz, freqs, mags, settings) {
+    if (!Number.isFinite(candidateHz)) return null;
+    const maxDivisor = Math.max(3, settings.hpsHarmonics * 2);
+    let bestFrequency = null;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (let divisor = 1; divisor <= maxDivisor; divisor += 1) {
+      const frequency = candidateHz / divisor;
+      if (!Number.isFinite(frequency) || frequency < settings.f0Min || frequency > settings.f0Max) continue;
+      const score = harmonicScoreResolve(freqs, mags, frequency);
+      if (score > bestScore || score === bestScore && (bestFrequency === null || frequency < bestFrequency)) {
+        bestScore = score;
+        bestFrequency = frequency;
+      }
+    }
+    return bestFrequency;
+  }
+  function fundamentalFrequencyHpsResolveFromSpectrum(freqs, mags, settings = NOTE_F0_HPS_SETTINGS) {
+    if (!freqs.length || !mags.length) return null;
+    const products = f0HpsCandidatesResolveFromSpectrum(freqs, mags, settings.hpsHarmonics);
+    const peakIndex = peakIndexResolveFromSeries(products);
+    const refinedIndex = peakIndexParabolicRefine(products, peakIndex);
+    const binWidth = freqs.length > 1 ? Math.abs(freqs[1] - freqs[0]) : null;
+    const peakFrequency = Number.isFinite(binWidth) ? freqs[peakIndex] + (refinedIndex - peakIndex) * binWidth : freqs[peakIndex];
+    return f0HarmonicRefineFromCandidate(peakFrequency, freqs, mags, settings);
+  }
+  function octaveCorrectedFrequencyResolve(dominantFrequency, hpsFrequency) {
+    if (Number.isFinite(dominantFrequency) && Number.isFinite(hpsFrequency)) {
+      const dominant = dominantFrequency;
+      const hps = hpsFrequency;
+      if (dominant >= NOTE_F0_OCTAVE_CORRECTION_MIN_HZ && hps <= NOTE_F0_OCTAVE_CORRECTION_LOW_MAX_HZ && hps < dominant * NOTE_F0_OCTAVE_CORRECTION_RATIO_MAX) {
+        return hps;
+      }
+    }
+    if (Number.isFinite(dominantFrequency)) return dominantFrequency;
+    if (Number.isFinite(hpsFrequency)) return hpsFrequency;
+    return null;
+  }
+  async function noteF0EstimateFromSlice(slice) {
+    const fftFactory = window.createFftEngine;
+    if (typeof fftFactory !== "function") return null;
+    const engine = fftFactory({});
+    if (!engine?.magnitude) return null;
+    const targetSampleRate = slice.sampleRate / Math.max(1, NOTE_F0_HPS_SETTINGS.hpsDownsample);
+    const resampledWave = NOTE_F0_HPS_SETTINGS.hpsDownsample > 1 ? Array.from(slice.samples).filter((_, index) => index % NOTE_F0_HPS_SETTINGS.hpsDownsample === 0) : Array.from(slice.samples);
+    const spectrum = await engine.magnitude(resampledWave, targetSampleRate, { maxFreq: NOTE_F0_MAX_FREQ, window: "hann" });
+    const freqs = Array.from(spectrum?.freqs || [], (v) => Number(v));
+    const mags = Array.from(spectrum?.mags || [], (v) => Number(v));
+    const dominantFrequency = fundamentalFrequencyResolveFromSpectrum(freqs, mags, NOTE_F0_MIN, NOTE_F0_MAX);
+    const hpsFrequency = fundamentalFrequencyHpsResolveFromSpectrum(freqs, mags, NOTE_F0_HPS_SETTINGS);
+    return octaveCorrectedFrequencyResolve(dominantFrequency, hpsFrequency);
+  }
+  async function noteSegmentationBuildFromWave(wave, sampleRate) {
+    const segmenter = window.ModalSegmentation?.segmentNotesFromBuffer;
+    if (!segmenter || !wave || !sampleRate) return { slices: [], results: [] };
+    const notes = segmenter(wave, sampleRate, NOTE_SEGMENTATION_OPTIONS);
+    if (!Array.isArray(notes) || !notes.length) return { slices: [], results: [] };
+    const slices = notes.map((note, idx) => ({
+      id: note?.id ?? idx + 1,
+      startMs: note?.startIndex / sampleRate * 1e3,
+      endMs: note?.endIndex / sampleRate * 1e3,
+      samples: note?.samples ? note.samples : Float32Array.from(wave.slice(note.startIndex, note.endIndex)),
+      sampleRate
+    }));
+    const results = [];
+    for (const slice of slices) {
+      const f0 = await noteF0EstimateFromSlice(slice);
+      results.push({ id: slice.id, f0 });
+    }
+    return { slices, results };
   }
 
   // tools/resonance_reader/resonate_mode_metrics.ts
@@ -1735,15 +2025,16 @@ var ResonanceReaderEngine = (() => {
     });
     const fit = fitSelectedWindow(isolated.response, input, window2, math);
     const variation = fit.tau ? bandwidthSensitivity(input, window2, math, isolate, fit.tau) : null;
+    const filterSensitive = variation !== null && variation - 0.15 > Number.EPSILON;
     const flags = [
       ...noise.status === "measured" ? [] : [`noise_${noise.status}`],
       ...window2.rejection ? [window2.rejection] : [],
       ...window2.endReason === "recording_end" ? ["observation_truncated"] : [],
       ...band.overlap ? ["overlapping_modes"] : [],
-      ...variation !== null && variation > 0.15 ? ["filter_sensitive"] : [],
+      ...filterSensitive ? ["filter_sensitive"] : [],
       ...!fit.r2 || fit.r2 < 0.85 ? ["unstable_decay"] : []
     ];
-    const rejected = Boolean(window2.rejection || band.overlap || !fit.tau || !fit.r2 || fit.r2 < 0.85 || variation !== null && variation > 0.15);
+    const rejected = Boolean(window2.rejection || band.overlap || !fit.tau || !fit.r2 || fit.r2 < 0.85 || filterSensitive);
     const preview = responsePreview(isolated, input.sampleRate);
     return {
       ...preview,
@@ -1780,7 +2071,8 @@ var ResonanceReaderEngine = (() => {
       targetFrequencyHz: input.targetFrequencyHz,
       fitStartSec: window2.startSec,
       fitEndSec: window2.endSec,
-      initialTau: window2.tau
+      initialTau: window2.tau,
+      refineDecayRate: true
     });
   }
   function bandwidthSensitivity(input, window2, math, isolate, tau) {
@@ -1807,15 +2099,17 @@ var ResonanceReaderEngine = (() => {
   // tools/resonance_reader/resonate_ringdown_neighbors.ts
   var DECAY_FIT_DYNAMIC_RANGE_DB = 26;
   var MIN_NEIGHBOR_PROMINENCE_DB = 4.5;
+  var NEIGHBOR_FFT_OVERSAMPLING = 4;
   function measureDecayNeighborEvidence(samples, sampleRate, targetFrequencyHz, transform) {
     const evidence = emptyNeighborEvidence(samples.length, sampleRate);
     if (!neighborObservationIsValid(samples, sampleRate, targetFrequencyHz)) return evidence;
-    const magnitudes = calculateWindowedMagnitudes(samples, transform);
+    const nativeLength = 2 ** Math.ceil(Math.log2(samples.length));
+    const magnitudes = calculateWindowedMagnitudes(samples, transform, nativeLength * NEIGHBOR_FFT_OVERSAMPLING);
     const binWidthHz = sampleRate / (magnitudes.length * 2);
     const indices = findSpectralPeakIndices(magnitudes);
     const nearestIndex = findNearestPeakIndex(indices, binWidthHz, targetFrequencyHz);
     if (nearestIndex === null) return { ...evidence, binWidthHz, status: "no_peak" };
-    const targetToleranceHz = 1 / evidence.durationSec + binWidthHz / 2;
+    const targetToleranceHz = 1 / evidence.durationSec + sampleRate / (2 * nativeLength);
     const targetIndex = Math.abs(nearestIndex * binWidthHz - targetFrequencyHz) <= targetToleranceHz ? nearestIndex : null;
     return {
       ...evidence,
@@ -1828,7 +2122,7 @@ var ResonanceReaderEngine = (() => {
   }
   function emptyNeighborEvidence(sampleCount, sampleRate) {
     return {
-      method: "hann-decay-window-v1",
+      method: "hann-decay-window-v2",
       sampleCount,
       sampleRate,
       durationSec: sampleRate > 0 ? sampleCount / sampleRate : 0,
@@ -1843,8 +2137,7 @@ var ResonanceReaderEngine = (() => {
   function neighborObservationIsValid(samples, sampleRate, frequencyHz) {
     return Number.isFinite(sampleRate) && sampleRate > 0 && Number.isFinite(frequencyHz) && frequencyHz > 0 && frequencyHz < sampleRate / 2 && samples.length >= 4 && samples.length * frequencyHz / sampleRate >= 6 && Array.from(samples).every(Number.isFinite);
   }
-  function calculateWindowedMagnitudes(samples, transform) {
-    const length = 2 ** Math.ceil(Math.log2(samples.length));
+  function calculateWindowedMagnitudes(samples, transform, length) {
     const real = new Float64Array(length);
     const imaginary = new Float64Array(length);
     const mean = Array.from(samples).reduce((sum, value) => sum + value, 0) / samples.length;
@@ -2008,11 +2301,11 @@ var ResonanceReaderEngine = (() => {
   }
   function tapIndexesInAnalysisWindow(state) {
     const taps = state.tapSegments || [];
-    return taps.map((tap, index) => ({ tap, index })).filter(({ tap }) => tapOnsetIsInAnalysisWindow(state, tap.start)).map(({ index }) => index);
+    return eligibleTapIndexes(state).filter((index) => tapOnsetIsInAnalysisWindow(state, taps[index].start));
   }
   function tapOnsetIsInAnalysisWindow(state, startSample) {
     const range = qAnalysisWindowFromState(state);
-    const onsetMs = 1e3 * startSample / Number(state.currentWave?.sampleRate);
+    const onsetMs = startSample / Number(state.currentWave?.sampleRate) * 1e3;
     const startMs = Number(range?.start ?? range?.[0] ?? 0);
     const endMs = Number(range?.end ?? range?.[1] ?? Infinity);
     return Number.isFinite(onsetMs) && onsetMs >= startMs && onsetMs < endMs;
@@ -2090,7 +2383,7 @@ var ResonanceReaderEngine = (() => {
         adaptive,
         input.wave.length,
         input.provenance.sampleRate,
-        JSON.stringify(state.tapSegments || []),
+        JSON.stringify(decayEvents(state)),
         JSON.stringify(peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq)),
         adaptive ? null : JSON.stringify(peakAnalysisSpectrumReadFromState(state))
       ],
@@ -2127,7 +2420,7 @@ var ResonanceReaderEngine = (() => {
       targetFrequencyHz: selectedMode.freq,
       spectralWidthHz: input.provenance.bandwidthHz,
       neighborFrequencies: peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq),
-      taps: state.tapSegments || [],
+      taps: decayEvents(state),
       selectedStart: input.selectedStart,
       onsetSec: input.onsetSec
     }, api);
@@ -2279,7 +2572,9 @@ var ResonanceReaderEngine = (() => {
       const tap = peakAnalysisTapWindowBuild(taps[index], index, sampleRate);
       if (!tap) continue;
       const nextTap = peakAnalysisTapWindowBuild(taps[index + 1], index + 1, sampleRate);
-      return { ...tap, nextStart: nextTap?.start ?? null };
+      const pluck = instrumentPlayedRanges(state).find((range) => range.start > tap.start);
+      const next = Math.min(nextTap?.start ?? Infinity, pluck?.start ?? Infinity);
+      return { ...tap, nextStart: Number.isFinite(next) ? next : null };
     }
     return null;
   }
@@ -2330,7 +2625,8 @@ var ResonanceReaderEngine = (() => {
   var FALLBACK_WINDOW_RATIO = 0.22;
   function primaryRangeAutoSelectFromState(slice, state) {
     if (state.viewRangeMs) return null;
-    const taps = Array.isArray(state.tapSegments) ? state.tapSegments : [];
+    const candidates = Array.isArray(state.tapSegments) ? state.tapSegments : [];
+    const taps = independentTaps(candidates, instrumentPlayedRanges(state), slice?.sampleRate);
     if (!taps.length) return fallbackRangeOnLeftFromDuration(waveDurationMsResolve(state, slice));
     const ranges = taps.map((tap) => ({
       start: tap.start / slice.sampleRate * 1e3,
@@ -2796,6 +3092,10 @@ var ResonanceReaderEngine = (() => {
 
   // tools/resonance_reader/resonate_q_view_policy.ts
   function resolveQForViewModeCards(state, cards, fit) {
+    if (state.measureMode === "guitar") {
+      const qSettings = { method: "decay", aggregation: "median" };
+      return resolveQForModeCards({ ...state, qSettings }, cards, fit);
+    }
     if (stockQSettingsAreApplicable(state) && qSettingsResolve(state).method === "decay") return resolveQForModeCards(state, cards, fit);
     if (measureModeNormalize(state.measureMode) === "peak_analysis") return cards.map((card) => resolveSelectedTapCardQ(state, card, fit));
     return cards.map(restoreSpectralCardQ);
@@ -2885,7 +3185,10 @@ var ResonanceReaderEngine = (() => {
   // tools/resonance_reader/resonate_stage_refresh_pre.ts
   async function stageRefreshPreRun(args) {
     const engine = args.fftFactory({});
-    const taps = args.signal.detectTaps(args.wave, args.sampleRate);
+    const candidates = args.signal.detectTaps(args.wave, args.sampleRate);
+    const offset = Math.floor(Math.max(0, args.startMs || 0) / 1e3 * args.sampleRate);
+    const played = (args.playedRanges || []).map(({ start, end }) => ({ start: start - offset, end: end - offset }));
+    const taps = independentTaps(candidates, played, args.sampleRate);
     const fftOptions = {
       maxFreq: args.fftMaxHz,
       minFftSamples: resonanceFftMinSamplesResolve(),
@@ -2937,15 +3240,18 @@ var ResonanceReaderEngine = (() => {
     const measureMode = measureModeNormalize(args.measureMode);
     const durationMs = args.wave.length / args.sampleRate * 1e3;
     const taps = signalBoundaryDefault.detectTaps(args.wave, args.sampleRate) || [];
+    const playedRanges = measureMode === "guitar" ? await playedRangesFromSegments(await noteSegmentationBuildFromWave(args.wave, args.sampleRate), args.sampleRate) : [];
     const analysedRangeMs = primaryRangeAutoSelectFromState(
       { sampleRate: args.sampleRate, timeMs: [(args.wave.length - 1) / args.sampleRate * 1e3] },
-      { tapSegments: taps }
+      { tapSegments: taps, playedRanges, measureMode }
     ) ?? { start: 0, end: durationMs };
     const selected = args.sliceWaveRange({ wave: args.wave, sampleRate: args.sampleRate }, analysedRangeMs.start, analysedRangeMs.end);
     if (!selected) throw new Error("The recording has no samples to analyse.");
     const { spectrum } = await stageRefreshPreRun({
       wave: selected.wave,
       sampleRate: selected.sampleRate,
+      playedRanges,
+      startMs: analysedRangeMs.start,
       fftMaxHz: spectrumFftMaxHzResolve(),
       signal: signalBoundaryDefault,
       fftFactory: args.fftFactory
@@ -2963,6 +3269,7 @@ var ResonanceReaderEngine = (() => {
       measureMode,
       currentWave: { wave: args.wave, sampleRate: args.sampleRate, fullLengthMs: durationMs },
       tapSegments: taps,
+      playedRanges,
       viewRangeMs: analysedRangeMs,
       qAnalysisWindowMs: analysedRangeMs,
       lastSpectrum: detectedOn
@@ -2997,17 +3304,17 @@ var ResonanceReaderEngine = (() => {
         note: cardOf(mode.mode)?.note ?? null,
         cents: cardOf(mode.mode)?.cents ?? null,
         q: cardOf(mode.mode)?.q ?? null,
-        // How the page measured that Q: from each tap's decay for stock, from the peak's width otherwise.
+        // How the page measured that Q: median instrument decay or the configured stock measurement.
         qMethod: cardOf(mode.mode)?.qEvidence?.method ?? "spectral",
         // Set when the band's highest point is only the side of a stronger peak outside the band.
-        sideOfPeakHz: Number.isFinite(mode.peakFreq) ? peakSideOfStrongerPeakHz(freqs, dbs, mode.peakIdx) : null
+        sideOfPeakHz: Number.isFinite(mode.peakFreq) ? peakSideOfStrongerPeakHz(freqs, dbs, mode.peakIdx, profile.bands[mode.mode]) : null
       })),
       // The page's state for this recording, which its own save code writes from.
       pageState: state
     };
   }
   var PEAK_STANDS_CLEAR_DROP_DB = 3;
-  function peakSideOfStrongerPeakHz(freqs, dbs, index) {
+  function peakSideOfStrongerPeakHz(freqs, dbs, index, band) {
     for (const step of [-1, 1]) {
       for (let at = index + step; at >= 0 && at < dbs.length; at += step) {
         if (dbs[at] <= dbs[index] - PEAK_STANDS_CLEAR_DROP_DB) break;
@@ -3015,18 +3322,34 @@ var ResonanceReaderEngine = (() => {
         return freqs[peakTopIndexClimbFrom(freqs, dbs, at, step)];
       }
     }
-    return null;
+    return band ? outsideBandPeakOnEnvelope(freqs, dbs, index, band) : null;
   }
   var PEAK_SIDE_RIPPLE_SPAN_HZ = 5;
   function peakTopIndexClimbFrom(freqs, dbs, from, step) {
     const averaged = smoothSpectrumFast(freqs, dbs, PEAK_SIDE_RIPPLE_SPAN_HZ);
+    return highestBinNear(freqs, dbs, uphillEnd(averaged, from, step));
+  }
+  function uphillEnd(levels, from, step) {
     let at = from;
-    while (at + step >= 0 && at + step < averaged.length && averaged[at + step] > averaged[at]) at += step;
+    while (levels[at + step] > levels[at]) at += step;
+    return at;
+  }
+  function highestBinNear(freqs, dbs, at) {
     let top = at;
     for (let near = 0; near < dbs.length; near += 1) {
       if (Math.abs(freqs[near] - freqs[at]) <= PEAK_SIDE_RIPPLE_SPAN_HZ && dbs[near] > dbs[top]) top = near;
     }
     return top;
+  }
+  function outsideBandPeakOnEnvelope(freqs, dbs, index, band) {
+    const envelope = smoothSpectrumFast(freqs, dbs, PEAK_SIDE_RIPPLE_SPAN_HZ);
+    for (const step of [-1, 1]) {
+      const summit = uphillEnd(envelope, index, step);
+      if (freqs[summit] >= band.low && freqs[summit] <= band.high) continue;
+      const peak = highestBinNear(freqs, dbs, summit);
+      if ((freqs[peak] < band.low || freqs[peak] > band.high) && dbs[peak] - dbs[index] >= PEAK_STANDS_CLEAR_DROP_DB) return freqs[peak];
+    }
+    return null;
   }
   function resonanceRecordingSaveBuild(args) {
     const state = { ...args.analysis.pageState, recordingLabel: args.recordingLabel };

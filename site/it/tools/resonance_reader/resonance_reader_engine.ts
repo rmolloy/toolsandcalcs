@@ -1,3 +1,5 @@
+import { playedRangesFromSegments } from "./resonate_instrument_taps.js";
+import { noteSegmentationBuildFromWave } from "./resonate_note_segmentation.js";
 // The Resonance Reader's analysis of one recording, apart from its page: the taps it finds, the run of taps
 // it selects, the spectrum it detects on, and the peak it picks in each band of the measure mode. The steps
 // are the ones the page runs on an imported recording before the luthier changes anything, and the result
@@ -6,7 +8,7 @@
 
 import { analysisBoundaryDefault } from "./resonate_analysis_boundary.js";
 import { resonanceCaptureStateJsonBuild, resonanceCaptureWaveBlobBuild } from "./resonate_capture_package.js";
-import { measureModeNormalize, modeProfileResolveFromMeasureMode } from "./resonate_mode_config.js";
+import { type ModeBand, measureModeNormalize, modeProfileResolveFromMeasureMode } from "./resonate_mode_config.js";
 import { smoothSpectrumFast } from "./resonate_mode_detection.js";
 import { restoreResonanceSavedStateDocument } from "./resonate_notebook_connect_draft.js";
 import { peakAnalysisRingdownDataBuild } from "./resonate_peak_analysis_panel.js";
@@ -46,16 +48,20 @@ export async function resonanceRecordingAnalyze(args: {
   const measureMode = measureModeNormalize(args.measureMode);
   const durationMs = (args.wave.length / args.sampleRate) * 1000;
   const taps = signalBoundaryDefault.detectTaps(args.wave, args.sampleRate) || [];
+  const playedRanges = measureMode === "guitar"
+    ? await playedRangesFromSegments(await noteSegmentationBuildFromWave(args.wave, args.sampleRate), args.sampleRate) : [];
   // The page selects from the last sample's time, as its waveform slice gives it.
   const analysedRangeMs = primaryRangeAutoSelectFromState(
     { sampleRate: args.sampleRate, timeMs: [((args.wave.length - 1) / args.sampleRate) * 1000] },
-    { tapSegments: taps },
+    { tapSegments: taps, playedRanges, measureMode },
   ) ?? { start: 0, end: durationMs };
   const selected = args.sliceWaveRange({ wave: args.wave, sampleRate: args.sampleRate }, analysedRangeMs.start, analysedRangeMs.end);
   if (!selected) throw new Error("The recording has no samples to analyse.");
   const { spectrum } = await stageRefreshPreRun({
     wave: selected.wave as Float32Array | number[],
     sampleRate: selected.sampleRate,
+    playedRanges,
+    startMs: analysedRangeMs.start,
     fftMaxHz: spectrumFftMaxHzResolve(),
     signal: signalBoundaryDefault,
     fftFactory: args.fftFactory,
@@ -74,6 +80,7 @@ export async function resonanceRecordingAnalyze(args: {
     measureMode,
     currentWave: { wave: args.wave, sampleRate: args.sampleRate, fullLengthMs: durationMs },
     tapSegments: taps,
+    playedRanges,
     viewRangeMs: analysedRangeMs,
     qAnalysisWindowMs: analysedRangeMs,
     lastSpectrum: detectedOn,
@@ -109,10 +116,10 @@ export async function resonanceRecordingAnalyze(args: {
       note: cardOf(mode.mode)?.note ?? null,
       cents: cardOf(mode.mode)?.cents ?? null,
       q: cardOf(mode.mode)?.q ?? null,
-      // How the page measured that Q: from each tap's decay for stock, from the peak's width otherwise.
+      // How the page measured that Q: median instrument decay or the configured stock measurement.
       qMethod: cardOf(mode.mode)?.qEvidence?.method ?? "spectral",
       // Set when the band's highest point is only the side of a stronger peak outside the band.
-      sideOfPeakHz: Number.isFinite(mode.peakFreq) ? peakSideOfStrongerPeakHz(freqs, dbs, mode.peakIdx as number) : null,
+      sideOfPeakHz: Number.isFinite(mode.peakFreq) ? peakSideOfStrongerPeakHz(freqs, dbs, mode.peakIdx as number, profile.bands[mode.mode]) : null,
     })),
     // The page's state for this recording, which its own save code writes from.
     pageState: state,
@@ -126,7 +133,7 @@ export async function resonanceRecordingAnalyze(args: {
 // climbs above the point's own.
 const PEAK_STANDS_CLEAR_DROP_DB = 3;
 
-export function peakSideOfStrongerPeakHz(freqs: number[], dbs: number[], index: number): number | null {
+export function peakSideOfStrongerPeakHz(freqs: number[], dbs: number[], index: number, band?: ModeBand): number | null {
   for (const step of [-1, 1]) {
     for (let at = index + step; at >= 0 && at < dbs.length; at += step) {
       if (dbs[at] <= dbs[index] - PEAK_STANDS_CLEAR_DROP_DB) break;
@@ -134,7 +141,7 @@ export function peakSideOfStrongerPeakHz(freqs: number[], dbs: number[], index: 
       return freqs[peakTopIndexClimbFrom(freqs, dbs, at, step)];
     }
   }
-  return null;
+  return band ? outsideBandPeakOnEnvelope(freqs, dbs, index, band) : null;
 }
 
 // Up a peak's side to its top. A side carries ripples, so the climb follows the level averaged over a few
@@ -143,13 +150,34 @@ const PEAK_SIDE_RIPPLE_SPAN_HZ = 5;
 
 function peakTopIndexClimbFrom(freqs: number[], dbs: number[], from: number, step: number) {
   const averaged = smoothSpectrumFast(freqs, dbs, PEAK_SIDE_RIPPLE_SPAN_HZ);
+  return highestBinNear(freqs, dbs, uphillEnd(averaged, from, step));
+}
+
+function uphillEnd(levels: number[], from: number, step: number) {
   let at = from;
-  while (at + step >= 0 && at + step < averaged.length && averaged[at + step] > averaged[at]) at += step;
+  while (levels[at + step] > levels[at]) at += step;
+  return at;
+}
+
+function highestBinNear(freqs: number[], dbs: number[], at: number) {
   let top = at;
   for (let near = 0; near < dbs.length; near += 1) {
     if (Math.abs(freqs[near] - freqs[at]) <= PEAK_SIDE_RIPPLE_SPAN_HZ && dbs[near] > dbs[top]) top = near;
   }
   return top;
+}
+
+// A narrow dip between FFT bins can give a ripple apparent prominence. Only follow an
+// uninterrupted uphill slope on the smoothed spectrum to a stronger peak outside the band.
+function outsideBandPeakOnEnvelope(freqs: number[], dbs: number[], index: number, band: ModeBand) {
+  const envelope = smoothSpectrumFast(freqs, dbs, PEAK_SIDE_RIPPLE_SPAN_HZ);
+  for (const step of [-1, 1]) {
+    const summit = uphillEnd(envelope, index, step);
+    if (freqs[summit] >= band.low && freqs[summit] <= band.high) continue;
+    const peak = highestBinNear(freqs, dbs, summit);
+    if ((freqs[peak] < band.low || freqs[peak] > band.high) && dbs[peak] - dbs[index] >= PEAK_STANDS_CLEAR_DROP_DB) return freqs[peak];
+  }
+  return null;
 }
 
 // The Resonance Reader's own save of an analysed recording: the state document and the recording as a WAV,

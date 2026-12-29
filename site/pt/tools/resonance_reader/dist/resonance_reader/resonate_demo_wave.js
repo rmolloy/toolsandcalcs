@@ -1,4 +1,4 @@
-import { measureModeNormalize } from "./resonate_mode_config.js?rev=62152aa99b89";
+import { measureModeNormalize } from "./resonate_mode_config.js?rev=7b8b08ed5ec7";
 const DEMO_PEAKS_BY_MODE = {
     guitar: [98, 178, 220],
     played_note: [98, 178, 220],
@@ -25,7 +25,7 @@ function demoWaveBuildFromPeaks(peaksHz, sampleLengthMs) {
         timeMs[i] = t * 1000;
         wave[i] = demoWaveSampleBuildFromTime(t, i, normalizedPeaks, decayFast, decaySlow);
     }
-    return { timeMs, wave, sampleRate };
+    return { isDemo: true, timeMs, wave, sampleRate };
 }
 function demoWaveSampleBuildFromTime(t, idx, peaksHz, decayFast, decaySlow) {
     let sample = 0;

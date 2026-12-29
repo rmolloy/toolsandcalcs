@@ -2,7 +2,7 @@ import type { ComplexTransform } from "./resonate_ringdown_isolation.js";
 
 export type DecayNeighborPeak = { frequencyHz: number; relativeDb: number; prominenceDb: number };
 export type DecayNeighborEvidence = {
-  method: "hann-decay-window-v1";
+  method: "hann-decay-window-v2";
   sampleCount: number;
   sampleRate: number;
   durationSec: number;
@@ -16,16 +16,19 @@ export type DecayNeighborEvidence = {
 
 const DECAY_FIT_DYNAMIC_RANGE_DB = 26;
 const MIN_NEIGHBOR_PROMINENCE_DB = 4.5;
+const NEIGHBOR_FFT_OVERSAMPLING = 4;
 
 export function measureDecayNeighborEvidence(samples: ArrayLike<number>, sampleRate: number, targetFrequencyHz: number, transform: ComplexTransform): DecayNeighborEvidence {
   const evidence = emptyNeighborEvidence(samples.length, sampleRate);
   if (!neighborObservationIsValid(samples, sampleRate, targetFrequencyHz)) return evidence;
-  const magnitudes = calculateWindowedMagnitudes(samples, transform);
+  const nativeLength = 2 ** Math.ceil(Math.log2(samples.length));
+  const magnitudes = calculateWindowedMagnitudes(samples, transform, nativeLength * NEIGHBOR_FFT_OVERSAMPLING);
   const binWidthHz = sampleRate / (magnitudes.length * 2);
   const indices = findSpectralPeakIndices(magnitudes);
   const nearestIndex = findNearestPeakIndex(indices, binWidthHz, targetFrequencyHz);
   if (nearestIndex === null) return { ...evidence, binWidthHz, status: "no_peak" };
-  const targetToleranceHz = 1 / evidence.durationSec + binWidthHz / 2;
+  // Padding interpolates the spectrum; it does not extend the observation or tighten its match tolerance.
+  const targetToleranceHz = 1 / evidence.durationSec + sampleRate / (2 * nativeLength);
   const targetIndex = Math.abs(nearestIndex * binWidthHz - targetFrequencyHz) <= targetToleranceHz ? nearestIndex : null;
   return { ...evidence, binWidthHz, targetToleranceHz,
     status: targetIndex === null ? "target_not_observed" : "measured",
@@ -34,7 +37,7 @@ export function measureDecayNeighborEvidence(samples: ArrayLike<number>, sampleR
 }
 
 function emptyNeighborEvidence(sampleCount: number, sampleRate: number): DecayNeighborEvidence {
-  return { method: "hann-decay-window-v1", sampleCount, sampleRate,
+  return { method: "hann-decay-window-v2", sampleCount, sampleRate,
     durationSec: sampleRate > 0 ? sampleCount / sampleRate : 0, binWidthHz: null, targetToleranceHz: null,
     relativeFloorDb: DECAY_FIT_DYNAMIC_RANGE_DB, targetPeakFrequencyHz: null, peaks: [], status: "insufficient_observation" };
 }
@@ -45,8 +48,7 @@ function neighborObservationIsValid(samples: ArrayLike<number>, sampleRate: numb
     && samples.length * frequencyHz / sampleRate >= 6 && Array.from(samples).every(Number.isFinite);
 }
 
-function calculateWindowedMagnitudes(samples: ArrayLike<number>, transform: ComplexTransform): Float64Array {
-  const length = 2 ** Math.ceil(Math.log2(samples.length));
+function calculateWindowedMagnitudes(samples: ArrayLike<number>, transform: ComplexTransform, length: number): Float64Array {
   const real = new Float64Array(length);
   const imaginary = new Float64Array(length);
   const mean = Array.from(samples).reduce((sum, value) => sum + value, 0) / samples.length;

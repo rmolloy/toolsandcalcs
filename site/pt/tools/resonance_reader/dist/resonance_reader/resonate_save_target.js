@@ -1,6 +1,6 @@
-import { readOfflineDownloadSaveSurface } from "../common/offline_save_surface.js?rev=62152aa99b89";
-import { downloadResonanceWave } from "./resonate_save_package_download.js?rev=62152aa99b89";
-import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=62152aa99b89";
+import { readOfflineDownloadSaveSurface } from "../common/offline_save_surface.js?rev=7b8b08ed5ec7";
+import { downloadResonanceWave } from "./resonate_save_package_download.js?rev=7b8b08ed5ec7";
+import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=7b8b08ed5ec7";
 export function resonanceSaveRunnerCreate() {
     return {
         readResonanceSaveSurface,

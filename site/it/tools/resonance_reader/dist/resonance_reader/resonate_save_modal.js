@@ -1,7 +1,7 @@
-import "../common/notebook_save_modal.js?rev=62152aa99b89";
-import { resonanceSubjectDraftDefaultsFromMeasureMode } from "./resonate_subject_taxonomy.js?rev=62152aa99b89";
-import { resonanceSaveTitleBuild } from "./resonate_save_title.js?rev=62152aa99b89";
-import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=62152aa99b89";
+import "../common/notebook_save_modal.js?rev=7b8b08ed5ec7";
+import { resonanceSubjectDraftDefaultsFromMeasureMode } from "./resonate_subject_taxonomy.js?rev=7b8b08ed5ec7";
+import { resonanceSaveTitleBuild } from "./resonate_save_title.js?rev=7b8b08ed5ec7";
+import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=7b8b08ed5ec7";
 export { resonanceSaveTitleBuild };
 const RESONANCE_CAPTURE_PACKAGE_FILES = ["state.json", "source.wav", "plot.png"];
 export async function openConnectedResonanceSaveModal(args) {

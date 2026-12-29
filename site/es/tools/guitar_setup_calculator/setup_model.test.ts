@@ -360,7 +360,7 @@ test("the setup-model compensation entry point delegates to Gore math", () => {
   });
   assert.ok(Math.abs(optimized.nutCompensationMm - 0.541352) < 0.0001);
   assert.ok(Math.abs(optimized.saddleCompensationMm - 0.781378) < 0.0001);
-  assert.ok(Math.abs(optimized.totalAbsoluteLengthErrorMm - 0.070650) < 0.0001);
+  assert.ok(Math.abs(optimized.totalAbsoluteLengthErrorMm - 0.018402) < 0.0001);
   assert.equal(optimized.centsErrorByFret.length, 18);
   assert.equal(optimized.lengthErrorByFretMm.length, 18);
 });

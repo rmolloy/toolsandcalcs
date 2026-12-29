@@ -1,5 +1,5 @@
-import { resonanceSpectrumSmoothingBinsResolve, resonanceSpectrumSmoothingHzResolve, resonanceSpectrumSmoothingModeResolve, } from "./resonate_debug_flags.js?rev=62152aa99b89";
-import { spectrumDbApply } from "./resonate_spectrum_db_scale.js?rev=62152aa99b89";
+import { resonanceSpectrumSmoothingBinsResolve, resonanceSpectrumSmoothingHzResolve, resonanceSpectrumSmoothingModeResolve, } from "./resonate_debug_flags.js?rev=7b8b08ed5ec7";
+import { spectrumDbApply } from "./resonate_spectrum_db_scale.js?rev=7b8b08ed5ec7";
 const FFT_SMOOTH_GAUSSIAN_BINS = 8;
 export function refreshSpectrumVariantsBuild(args) {
     const displayMags = spectrumMaybeSmooth(args.analysis, args.displaySpectrum.freqs, args.displaySpectrum.mags);

@@ -212,6 +212,22 @@ Panel thickness calculator core math. Shared between the UI and Vitest.
     };
   }
 
+  // Bench fields are canonical millimetres, grams and hertz, keyed as the page stores them.
+  function plateInputsFromBenchFields(benchFields: Record<string, number>): PlateInputs {
+    return {
+      bodyLength: (benchFields.body_length ?? 0) / 1000,
+      lowerBout: (benchFields.lower_bout ?? 0) / 1000,
+      panelMass: (benchFields.panel_mass ?? 0) / 1000,
+      panelHeight: (benchFields.panel_height ?? 0) / 1000,
+      panelLength: (benchFields.panel_length ?? 0) / 1000,
+      panelWidth: (benchFields.panel_width ?? 0) / 1000,
+      longFreq: benchFields.long_freq,
+      crossFreq: benchFields.cross_freq,
+      twistFreq: benchFields.twist_freq,
+      targetFreq: benchFields.target_freq,
+    };
+  }
+
   const PlateThickness = {
     calculateDensity,
     calculateYoungsModulus,
@@ -219,6 +235,7 @@ Panel thickness calculator core math. Shared between the UI and Vitest.
     computePlateMaterialPropertiesFromMeasurements,
     calculateTargetFrequency,
     computePlateSolution,
+    plateInputsFromBenchFields,
   };
 
   (typeof window !== "undefined" ? window : (globalThis as any)).PlateThickness = PlateThickness;

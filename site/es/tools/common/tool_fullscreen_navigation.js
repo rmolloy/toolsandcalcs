@@ -1,7 +1,7 @@
 (function defineToolFullscreenNavigation() {
   const channel = "tonelab.fullscreen-tools.v1";
   const toolNames = new Set(["resonance_reader", "dof_model", "plate_thickness", "monopole_mobility",
-    "flexural_rigidity", "brace_calc", "fret_calculator", "guitar_setup_calculator", "fit_design"]);
+    "flexural_rigidity", "brace_calc", "fret_calculator", "guitar_setup_calculator", "fit_design", "bridge_rotation"]);
 
   function toolDestinationRead(href, toolsRoot) {
     if (typeof href !== "string") return null;

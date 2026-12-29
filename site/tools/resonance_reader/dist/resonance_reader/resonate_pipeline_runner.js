@@ -1,13 +1,14 @@
-import { noteSegmentationBuildFromWave } from "./resonate_note_segmentation.js?rev=62152aa99b89";
-import { resonanceBoundarySeedIntoState } from "./resonate_boundary_seed.js?rev=62152aa99b89";
-import { waveformStageRun } from "./resonate_stage_waveform.js?rev=62152aa99b89";
-import { stageSolveDofRun } from "./resonate_stage_solve_dof.js?rev=62152aa99b89";
-import { pipelineEventEmit as pipelineRunnerEventEmit, pipelineStageIdsResolveFromConfig, } from "../common/pipeline_runtime.js?rev=62152aa99b89";
-import { pipelineStageTimingEmitWithCaptureBuild } from "../common/pipeline_stage_timing.js?rev=62152aa99b89";
-import { pipelineStageIdsExecuteSequential } from "../common/pipeline_stage_executor.js?rev=62152aa99b89";
-import { pipelineRunWithLifecycle } from "../common/pipeline_lifecycle.js?rev=62152aa99b89";
-import { pipelineEmitAdapterBuild } from "../common/pipeline_emit_adapter.js?rev=62152aa99b89";
-import { pipelineStageCompletedEmit, pipelineStageStartedEmit, } from "../common/pipeline_stage_events.js?rev=62152aa99b89";
+import { playedRangesFromSegments } from "./resonate_instrument_taps.js?rev=7b8b08ed5ec7";
+import { noteSegmentationBuildFromWave } from "./resonate_note_segmentation.js?rev=7b8b08ed5ec7";
+import { resonanceBoundarySeedIntoState } from "./resonate_boundary_seed.js?rev=7b8b08ed5ec7";
+import { waveformStageRun } from "./resonate_stage_waveform.js?rev=7b8b08ed5ec7";
+import { stageSolveDofRun } from "./resonate_stage_solve_dof.js?rev=7b8b08ed5ec7";
+import { pipelineEventEmit as pipelineRunnerEventEmit, pipelineStageIdsResolveFromConfig, } from "../common/pipeline_runtime.js?rev=7b8b08ed5ec7";
+import { pipelineStageTimingEmitWithCaptureBuild } from "../common/pipeline_stage_timing.js?rev=7b8b08ed5ec7";
+import { pipelineStageIdsExecuteSequential } from "../common/pipeline_stage_executor.js?rev=7b8b08ed5ec7";
+import { pipelineRunWithLifecycle } from "../common/pipeline_lifecycle.js?rev=7b8b08ed5ec7";
+import { pipelineEmitAdapterBuild } from "../common/pipeline_emit_adapter.js?rev=7b8b08ed5ec7";
+import { pipelineStageCompletedEmit, pipelineStageStartedEmit, } from "../common/pipeline_stage_events.js?rev=7b8b08ed5ec7";
 function pipelineBoundariesSeedIntoState(state, deps) {
     resonanceBoundarySeedIntoState(state, {
         analysis: deps.analysisBoundary,
@@ -17,6 +18,7 @@ function pipelineBoundariesSeedIntoState(state, deps) {
 }
 async function pipelineStageNoteSegmentationRun(runId, emit, deps) {
     pipelineStageStartedEmit(emit, runId, "segment.notes");
+    deps.state.playedRanges = [];
     const { wave, sampleRate } = pipelineNoteSegmentationInputBuild(deps);
     if (!wave || !Number.isFinite(sampleRate)) {
         pipelineNoteSegmentationResetState(deps.state);
@@ -24,6 +26,7 @@ async function pipelineStageNoteSegmentationRun(runId, emit, deps) {
         return;
     }
     const notes = await noteSegmentationBuildFromWave(wave, sampleRate);
+    deps.state.playedRanges = await playedRangesFromSegments(notes, sampleRate);
     pipelineNoteSegmentationApplyToState(notes, deps.state);
     pipelineNotesReadyEmit(emit, runId, notes);
     pipelineStageSegmentNotesCompletedEmit(emit, runId, notes.slices.length);

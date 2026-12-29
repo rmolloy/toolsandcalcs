@@ -205,6 +205,11 @@
             livePreview === null || livePreview === void 0 ? void 0 : livePreview.stop();
             recordingStreamRelease(stream);
             const blob = new Blob(state.recordedChunks, { type: "audio/webm" });
+            if (callbacks.onBlob) {
+                state.recordingActive = false;
+                callbacks.onBlob(blob);
+                return;
+            }
             const arrayBuffer = await blob.arrayBuffer();
             const audioCtx = createAudioCtx();
             const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);

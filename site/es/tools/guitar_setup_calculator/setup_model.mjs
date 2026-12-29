@@ -365,16 +365,19 @@ function calculateGoreBookFrettedPathMm(input, fretNumber, nutCompensationMm, sa
   const previousFret = fretNumber - 1;
   const previousPositionMm = nutReferencedPositionMm(previousFret);
   const currentPositionMm = nutReferencedPositionMm(fretNumber);
-  const previousClearanceMm = input.actionByFretMm[previousFret];
+  const previousDropMm = supportDisplacementFromOpenStringMm(input, previousFret);
   const currentClearanceMm = input.actionByFretMm[fretNumber];
-  const nutSegmentMm = fretNumber === 1 ? 0 : Math.hypot(previousPositionMm, previousClearanceMm);
+  const nutSegmentMm = fretNumber === 1 ? 0 : Math.hypot(previousPositionMm, previousDropMm);
   const spacingMm = currentPositionMm - previousPositionMm;
   const firstFretSpacingMm = nutReferencedPositionMm(1);
   const fingerDeflectionMm = input.fingerRestDeflectionMm * input.playerPressureFactor * (spacingMm / firstFretSpacingMm);
-  const halfContactMm = 0.5 * Math.hypot(spacingMm, currentClearanceMm - previousClearanceMm);
+  const halfContactMm = 0.5 * Math.hypot(spacingMm, currentClearanceMm - previousDropMm);
   const fingerSegmentMm = 2 * Math.hypot(fingerDeflectionMm, halfContactMm);
   const saddleSegmentMm = Math.hypot(speakingLengthMm - currentPositionMm, currentClearanceMm);
   return nutSegmentMm + fingerSegmentMm + saddleSegmentMm;
+}
+function supportDisplacementFromOpenStringMm(input, supportFret) {
+  return supportFret === 0 ? 0 : input.actionByFretMm[supportFret];
 }
 function calculateGoreBookFretState(input, fretNumber, nutCompensationMm, saddleCompensationMm) {
   const speakingLengthMm = calculateGoreBookSpeakingLengthMm(input.scaleLengthMm, nutCompensationMm, saddleCompensationMm);

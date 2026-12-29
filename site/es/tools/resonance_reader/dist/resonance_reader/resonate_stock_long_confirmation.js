@@ -1,6 +1,6 @@
-import { stockKindResolve } from "./resonate_stock_measurements.js?rev=62152aa99b89";
-import { braceStockLongModeConfirmationBuild } from "./resonate_brace_stock_confirmation.js?rev=62152aa99b89";
-import { stockLongAssignedModeResolve } from "./resonate_stock_long_assignment.js?rev=62152aa99b89";
+import { stockKindResolve } from "./resonate_stock_measurements.js?rev=7b8b08ed5ec7";
+import { braceStockLongModeConfirmationBuild } from "./resonate_brace_stock_confirmation.js?rev=7b8b08ed5ec7";
+import { stockLongAssignedModeResolve } from "./resonate_stock_long_assignment.js?rev=7b8b08ed5ec7";
 const CONFIRMATION_FIELDS = { plate_stock: "plateStockConfirmedLongMode", brace_stock: "braceStockConfirmedLongMode" };
 export function stockLongConfirmationResolve(state) {
     const assigned = stockLongAssignedModeResolve(state);

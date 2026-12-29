@@ -1,3 +1,4 @@
+import { decayEvents, instrumentPlayedRanges } from "./resonate_instrument_taps.js";
 import type { ModeCard } from "./resonate_types.js";
 import type { analyzeAdaptiveRingdown, RingdownMath } from "./resonate_ringdown_adaptive.js";
 import { analyzeObservedRingdown } from "./resonate_ringdown_observed.js";
@@ -212,7 +213,7 @@ function peakAnalysisRingdownFitReuse(
 ): PeakAnalysisRingdownData | null {
   return reuseRingdownFit(input.wave as object, [
     api.analyzeModeRingdown, api.transformComplex, api.fitDampedSinusoid, adaptive,
-    input.wave.length, input.provenance.sampleRate, JSON.stringify(state.tapSegments || []),
+    input.wave.length, input.provenance.sampleRate, JSON.stringify(decayEvents(state)),
     JSON.stringify(peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq as number)),
     adaptive ? null : JSON.stringify(peakAnalysisSpectrumReadFromState(state)),
   ], JSON.stringify([selectedMode.freq, input.selectedStart, input.provenance]),
@@ -252,7 +253,7 @@ function peakAnalysisAdaptiveDataBuild(
     buffer: input.buffer, wave: input.wave, sampleRate: input.provenance.sampleRate,
     targetFrequencyHz: selectedMode.freq as number, spectralWidthHz: input.provenance.bandwidthHz,
     neighborFrequencies: peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq as number),
-    taps: state.tapSegments || [], selectedStart: input.selectedStart, onsetSec: input.onsetSec,
+    taps: decayEvents(state), selectedStart: input.selectedStart, onsetSec: input.onsetSec,
   }, api as RingdownMath);
   return { result, provenance: input.provenance };
 }
@@ -273,7 +274,7 @@ export function peakAnalysisRingdownRequestBuild(state: Record<string, any>, sel
     targetFrequencyHz: selectedMode!.freq as number,
     spectralWidthHz: window.provenance.bandwidthHz,
     neighborFrequencies: peakAnalysisNeighborFrequenciesRead(state, selectedMode!.freq as number),
-    taps: state.tapSegments || [], selectedStart: window.selectedStart, onsetSec: window.onsetSec,
+    taps: decayEvents(state), selectedStart: window.selectedStart, onsetSec: window.onsetSec,
     startSample: window.startSample, sampleCount: window.provenance.sampleCount,
     ...(adaptive ? {} : { spectrum: peakAnalysisSpectrumReadFromState(state) }),
   };
@@ -1197,7 +1198,9 @@ function peakAnalysisTapWindowResolve(state: Record<string, any>, sampleRate: nu
     const tap = peakAnalysisTapWindowBuild(taps[index], index, sampleRate);
     if (!tap) continue;
     const nextTap = peakAnalysisTapWindowBuild(taps[index + 1], index + 1, sampleRate);
-    return { ...tap, nextStart: nextTap?.start ?? null };
+    const pluck = instrumentPlayedRanges(state).find(range => range.start > tap.start);
+    const next = Math.min(nextTap?.start ?? Infinity, pluck?.start ?? Infinity);
+    return { ...tap, nextStart: Number.isFinite(next) ? next : null };
   }
   return null;
 }

@@ -1,10 +1,13 @@
-import { waveformLabelResolveFromContext } from "./resonate_waveform_label.js?rev=62152aa99b89";
-import { noteWindowRangeBuildFromSlice, noteWindowSliceFindByTime, noteSelectionWindowRequestedFromPlotlyClick, } from "./resonate_note_window_selection.js?rev=62152aa99b89";
-import { resolveColorHexFromRole, resolveColorRgbaFromRole } from "./resonate_color_roles.js?rev=62152aa99b89";
-import { measureModeNormalize } from "./resonate_mode_config.js?rev=62152aa99b89";
-import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=62152aa99b89";
-import { renderWaveformPlot } from "./resonate_waveform_plot.js?rev=62152aa99b89";
-import { primaryRangeAutoSelectFromState, waveDurationMsResolve, fallbackWindowMsResolve, contiguousRangeClusterBestBuild, TAP_CLUSTER_OUTLIER_MAX_RATIO, TAP_CLUSTER_OUTLIER_MIN_RATIO, } from "./resonate_primary_range_auto.js?rev=62152aa99b89";
+import { waveformLabelResolveFromContext } from "./resonate_waveform_label.js?rev=7b8b08ed5ec7";
+import { noteWindowRangeBuildFromSlice, noteWindowSliceFindByTime, noteSelectionWindowRequestedFromPlotlyClick, } from "./resonate_note_window_selection.js?rev=7b8b08ed5ec7";
+import { resolveColorHexFromRole, resolveColorRgbaFromRole } from "./resonate_color_roles.js?rev=7b8b08ed5ec7";
+import { measureModeNormalize } from "./resonate_mode_config.js?rev=7b8b08ed5ec7";
+import { resonanceLocalizedMessages } from "./resonate_localized_messages.js?rev=7b8b08ed5ec7";
+import { possibleClipping } from "./resonate_clipping.js?rev=7b8b08ed5ec7";
+import { renderClippingWarning } from "./resonate_clipping_warning.js?rev=7b8b08ed5ec7";
+import { tapIndexesInAnalysisWindow } from "./resonate_q_measurement.js?rev=7b8b08ed5ec7";
+import { renderWaveformPlot } from "./resonate_waveform_plot.js?rev=7b8b08ed5ec7";
+import { primaryRangeAutoSelectFromState, waveDurationMsResolve, fallbackWindowMsResolve, contiguousRangeClusterBestBuild, TAP_CLUSTER_OUTLIER_MAX_RATIO, TAP_CLUSTER_OUTLIER_MIN_RATIO, } from "./resonate_primary_range_auto.js?rev=7b8b08ed5ec7";
 export { primaryRangeAutoSelectFromState };
 let waveUpdatingShapes = false;
 const NOTE_CLUSTER_GAP_MS = 2600;
@@ -853,6 +856,8 @@ function waveSemitoneNameResolve(semitone) {
 }
 export function renderWaveform(slice, deps) {
     waveformAutoRangesApplyToState(slice, deps.state);
+    const taps = tapIndexesInAnalysisWindow(deps.state).map(index => deps.state.tapSegments[index]);
+    renderClippingWarning(possibleClipping(deps.state.currentWave, taps), resonanceLocalizedMessages);
     const handlers = waveformRangeHandlersBuild(deps);
     makeWaveNavigatorPlot(slice, deps, handlers.onPrimaryRangeChange, handlers.onNoteSelectionRangeChange);
 }

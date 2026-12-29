@@ -46,7 +46,7 @@ export function installRingdownWorkerProvider(state: Record<string, any>, render
 
 function currentRingdownContext(state: Record<string, any>) {
   return JSON.stringify([state.measureMode, state.peakAnalysisSelectedKey, qSettingsResolve(state).method,
-    state.qAnalysisWindowMs, state.viewRangeMs, state.tapSegments,
+    state.qAnalysisWindowMs, state.viewRangeMs, state.tapSegments, state.playedRanges,
     (state.lastModeCards || []).map(ringdownCardInputs),
     spectrumFrameIdentity(state.lastSpectrum), spectrumFrameIdentity(state.lastSpectrumRaw)]);
 }

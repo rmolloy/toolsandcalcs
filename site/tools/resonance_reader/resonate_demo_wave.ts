@@ -1,6 +1,7 @@
 import { measureModeNormalize, type MeasureMode } from "./resonate_mode_config.js";
 
 type DemoWave = {
+  isDemo: true;
   timeMs: number[];
   wave: number[];
   sampleRate: number;
@@ -44,7 +45,7 @@ function demoWaveBuildFromPeaks(
     timeMs[i] = t * 1000;
     wave[i] = demoWaveSampleBuildFromTime(t, i, normalizedPeaks, decayFast, decaySlow);
   }
-  return { timeMs, wave, sampleRate };
+  return { isDemo: true, timeMs, wave, sampleRate };
 }
 
 function demoWaveSampleBuildFromTime(

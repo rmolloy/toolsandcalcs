@@ -57,6 +57,9 @@ export type ResonanceLocalizedMessages = {
   energyTransferXAxisTitle: string;
   energyTransferYAxisTitle: string;
   importFailedStatus: string;
+  clippingRecording: string;
+  clippingTaps: string;
+  clippingAdvice: string;
   importLoadedStatus: string;
   importLoadingTemplate: string;
   flexuralRigidityDefaultSource: string;
@@ -364,6 +367,9 @@ const ENGLISH_RESONANCE_MESSAGES: ResonanceLocalizedMessages = Object.freeze({
   energyTransferXAxisTitle: "Seconds from selected window start",
   energyTransferYAxisTitle: "Relative band energy",
   importFailedStatus: "Import failed. Try a short WAV/AIFF file.",
+  clippingRecording: "Possible clipping.",
+  clippingTaps: "Possible clipping in {count} of {total} taps.",
+  clippingAdvice: "Lower the input gain and record again.",
   importLoadedStatus: "Loaded.",
   importLoadingTemplate: "Loading {fileName}...",
   flexuralRigidityDefaultSource: "Brace stock measurement",

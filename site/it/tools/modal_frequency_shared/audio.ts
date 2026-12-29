@@ -114,6 +114,7 @@
 
   type RecordingCallbacks = {
     onDone?: () => void;
+    onBlob?: (recording: Blob) => void;
     onPreview?: (wave: Float64Array, sampleRate: number) => void;
   };
 
@@ -225,6 +226,11 @@
       livePreview?.stop();
       recordingStreamRelease(stream);
       const blob = new Blob(state.recordedChunks, { type: "audio/webm" });
+      if (callbacks.onBlob) {
+        state.recordingActive = false;
+        callbacks.onBlob(blob);
+        return;
+      }
       const arrayBuffer = await blob.arrayBuffer();
       const audioCtx = createAudioCtx();
       const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);

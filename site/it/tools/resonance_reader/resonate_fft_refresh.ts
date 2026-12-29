@@ -1,3 +1,4 @@
+import { instrumentPlayedRanges } from "./resonate_instrument_taps.js";
 import type { ModeDetection } from "./resonate_mode_detection.js";
 import type { ModeCard } from "./resonate_types.js";
 import { analysisBoundaryDefault, type AnalysisBoundary } from "./resonate_analysis_boundary.js";
@@ -142,6 +143,8 @@ export async function refreshFftFromState(deps: {
     sampleRate: slice.sampleRate,
     fftMaxHz: deps.fftMaxHz,
     allowTapAveraging: tapAveragingAllowedForState(deps.state),
+    playedRanges: instrumentPlayedRanges(deps.state),
+    startMs: deps.state.qAnalysisWindowMs?.start,
     signal,
     fftFactory,
   });

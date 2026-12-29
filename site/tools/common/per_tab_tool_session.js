@@ -28,6 +28,16 @@
     };
   }
 
+  // Reads another tool's stored state without creating a session for it, so no
+  // reset confirmation is shown and nothing is written or cleared.
+  function perTabToolSessionPeek(options) {
+    return perTabToolSessionStateRead(
+      perTabToolSessionStorageRead(globalScope),
+      perTabToolSessionToolIdRead(options),
+      perTabToolSessionVersionRead(options),
+    );
+  }
+
   function perTabToolSessionToolIdRead(options) {
     const toolId = String(options?.toolId || "").trim();
     if (!toolId) {
@@ -201,6 +211,7 @@
 
   const api = {
     perTabToolSessionCreate,
+    perTabToolSessionPeek,
     perTabToolSessionStorageKeyBuild,
   };
 

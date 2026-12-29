@@ -1,5 +1,5 @@
-import { peakAnalysisSourceMeasureModeResolve } from "./resonate_mode_config.js?rev=62152aa99b89";
-import { braceStockMeasurementsValid } from "./resonate_brace_stock_material.js?rev=62152aa99b89";
+import { peakAnalysisSourceMeasureModeResolve } from "./resonate_mode_config.js?rev=7b8b08ed5ec7";
+import { braceStockMeasurementsValid } from "./resonate_brace_stock_material.js?rev=7b8b08ed5ec7";
 export function stockMeasurementsEvidenceBuild(state) {
     if (!state.stockMeasurementKind && !state.braceStockMeasurements)
         return {};

@@ -1,6 +1,6 @@
-import { modeBands } from "./resonate_mode_config.js?rev=62152aa99b89";
-import { median } from "./resonate_mode_metrics.js?rev=62152aa99b89";
-import { resonanceParabolicPeakRefineEnabled } from "./resonate_debug_flags.js?rev=62152aa99b89";
+import { modeBands } from "./resonate_mode_config.js?rev=7b8b08ed5ec7";
+import { median } from "./resonate_mode_metrics.js?rev=7b8b08ed5ec7";
+import { resonanceParabolicPeakRefineEnabled } from "./resonate_debug_flags.js?rev=7b8b08ed5ec7";
 export function smoothSpectrumFast(freqs, mags, smoothHz) {
     if (!smoothHz || smoothHz <= 0)
         return mags;

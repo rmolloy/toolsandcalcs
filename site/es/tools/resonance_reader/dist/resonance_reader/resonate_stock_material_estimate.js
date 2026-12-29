@@ -1,8 +1,8 @@
-import { stockMeasurementsDraftBuild } from "./resonate_stock_measurements.js?rev=62152aa99b89";
-import { stockLongConfirmationResolve } from "./resonate_stock_long_confirmation.js?rev=62152aa99b89";
-import { braceStockMeasurementsValid } from "./resonate_brace_stock_material.js?rev=62152aa99b89";
-import { braceStockEstimateResolveFromState } from "./resonate_brace_stock_estimate.js?rev=62152aa99b89";
-import { plateStockMaterialBuildFromMeasurements } from "./resonate_plate_stock_material.js?rev=62152aa99b89";
+import { stockMeasurementsDraftBuild } from "./resonate_stock_measurements.js?rev=7b8b08ed5ec7";
+import { stockLongConfirmationResolve } from "./resonate_stock_long_confirmation.js?rev=7b8b08ed5ec7";
+import { braceStockMeasurementsValid } from "./resonate_brace_stock_material.js?rev=7b8b08ed5ec7";
+import { braceStockEstimateResolveFromState } from "./resonate_brace_stock_estimate.js?rev=7b8b08ed5ec7";
+import { plateStockMaterialBuildFromMeasurements } from "./resonate_plate_stock_material.js?rev=7b8b08ed5ec7";
 export function stockMaterialEstimateResolve(state) {
     const draft = stockMeasurementsDraftBuild(state);
     if (draft.kind === "brace_stock")

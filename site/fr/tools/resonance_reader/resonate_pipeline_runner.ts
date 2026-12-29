@@ -1,3 +1,4 @@
+import { playedRangesFromSegments } from "./resonate_instrument_taps.js";
 import { noteSegmentationBuildFromWave } from "./resonate_note_segmentation.js";
 import type { AnalysisBoundary } from "./resonate_analysis_boundary.js";
 import type { SignalBoundary } from "./resonate_signal_boundary.js";
@@ -59,6 +60,7 @@ async function pipelineStageNoteSegmentationRun(
   deps: PipelineRunnerDeps,
 ) {
   pipelineStageStartedEmit(emit, runId, "segment.notes");
+  deps.state.playedRanges = [];
   const { wave, sampleRate } = pipelineNoteSegmentationInputBuild(deps);
   if (!wave || !Number.isFinite(sampleRate)) {
     pipelineNoteSegmentationResetState(deps.state);
@@ -66,6 +68,7 @@ async function pipelineStageNoteSegmentationRun(
     return;
   }
   const notes = await noteSegmentationBuildFromWave(wave, sampleRate as number);
+  deps.state.playedRanges = await playedRangesFromSegments(notes, sampleRate as number);
   pipelineNoteSegmentationApplyToState(notes, deps.state);
   pipelineNotesReadyEmit(emit, runId, notes);
   pipelineStageSegmentNotesCompletedEmit(emit, runId, notes.slices.length);

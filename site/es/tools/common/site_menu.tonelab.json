@@ -47,6 +47,10 @@
       "href": "/es/lab/tools/brace_calc/"
     },
     {
+      "label": "Explorador de rotación del puente",
+      "href": "/es/lab/tools/bridge_rotation/"
+    },
+    {
       "label": "Espacio de diseño FIT",
       "href": "/es/lab/tools/fit_design/"
     },

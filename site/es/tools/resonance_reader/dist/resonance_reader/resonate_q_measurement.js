@@ -1,5 +1,6 @@
-import { aggregateDecayQ } from "./resonate_q_aggregation.js?rev=62152aa99b89";
-import { qSettingsResolve } from "./resonate_q_settings.js?rev=62152aa99b89";
+import { eligibleTapIndexes } from "./resonate_instrument_taps.js?rev=7b8b08ed5ec7";
+import { aggregateDecayQ } from "./resonate_q_aggregation.js?rev=7b8b08ed5ec7";
+import { qSettingsResolve } from "./resonate_q_settings.js?rev=7b8b08ed5ec7";
 export function resolveQForModeCards(state, cards, fit) {
     if (qSettingsResolve(state).method === "spectral")
         return cards;
@@ -27,13 +28,11 @@ function decayQFitForTap(state, card, tapIndex, fit) {
 }
 export function tapIndexesInAnalysisWindow(state) {
     const taps = state.tapSegments || [];
-    return taps.map((tap, index) => ({ tap, index }))
-        .filter(({ tap }) => tapOnsetIsInAnalysisWindow(state, tap.start))
-        .map(({ index }) => index);
+    return eligibleTapIndexes(state).filter(index => tapOnsetIsInAnalysisWindow(state, taps[index].start));
 }
 function tapOnsetIsInAnalysisWindow(state, startSample) {
     const range = qAnalysisWindowFromState(state);
-    const onsetMs = 1000 * startSample / Number(state.currentWave?.sampleRate);
+    const onsetMs = (startSample / Number(state.currentWave?.sampleRate)) * 1000;
     const startMs = Number(range?.start ?? range?.[0] ?? 0);
     const endMs = Number(range?.end ?? range?.[1] ?? Infinity);
     return Number.isFinite(onsetMs) && onsetMs >= startMs && onsetMs < endMs;

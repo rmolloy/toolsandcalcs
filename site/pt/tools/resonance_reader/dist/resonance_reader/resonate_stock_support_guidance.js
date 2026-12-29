@@ -1,4 +1,4 @@
-import { resonanceLocalizedMessages as messages } from "./resonate_localized_messages.js?rev=62152aa99b89";
+import { resonanceLocalizedMessages as messages } from "./resonate_localized_messages.js?rev=7b8b08ed5ec7";
 export function renderStockSupportGuidance(draft) {
     if (!draft.kind)
         return null;

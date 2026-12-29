@@ -213,7 +213,7 @@
         }
         return fitVals;
     }
-    function fitDampedSinusoid({ signal, sampleRate, targetFrequencyHz, fitStartSec, fitEndSec, initialTau, }) {
+    function fitDampedSinusoid({ signal, sampleRate, targetFrequencyHz, fitStartSec, fitEndSec, initialTau, refineDecayRate = false, }) {
         const startIndex = Math.max(0, Math.round(fitStartSec * sampleRate));
         const endIndex = Math.min(signal.length - 1, Math.round(fitEndSec * sampleRate));
         if (endIndex - startIndex < 8 || !Number.isFinite(targetFrequencyHz) || targetFrequencyHz <= 0) {
@@ -238,6 +238,7 @@
             endIndex,
             initialBest,
             initialFrequencyRadiusHz: frequencyRadiusHz,
+            refineDecayRate,
         });
         if (!best)
             return { frequencyHz: null, tau: null, r2: null, slope: null };
@@ -254,17 +255,19 @@
     function scaledCandidatesBuild(center) {
         return [0.4, 0.55, 0.7, 0.85, 1, 1.15, 1.35, 1.65, 2.1].map((factor) => center * factor);
     }
-    function dampedSinusoidCandidateRefine({ signal, sampleRate, startIndex, endIndex, initialBest, initialFrequencyRadiusHz, }) {
+    function dampedSinusoidCandidateRefine({ signal, sampleRate, startIndex, endIndex, initialBest, initialFrequencyRadiusHz, refineDecayRate, }) {
         let best = initialBest;
         let frequencyRadiusHz = initialFrequencyRadiusHz / 4;
-        for (let pass = 0; pass < 3 && best; pass += 1) {
+        const passes = refineDecayRate ? 7 : 3;
+        for (let pass = 0; pass < passes && best; pass += 1) {
+            const alphaRadius = best.alpha * 0.25 / (refineDecayRate ? 4 ** pass : 1);
             best = dampedSinusoidCandidateResolve({
                 signal,
                 sampleRate,
                 startIndex,
                 endIndex,
                 frequencyCandidates: centeredCandidatesBuild(best.frequencyHz, frequencyRadiusHz, 13),
-                alphaCandidates: centeredCandidatesBuild(best.alpha, best.alpha * 0.25, 13),
+                alphaCandidates: centeredCandidatesBuild(best.alpha, alphaRadius, 13),
             });
             frequencyRadiusHz /= 4;
         }

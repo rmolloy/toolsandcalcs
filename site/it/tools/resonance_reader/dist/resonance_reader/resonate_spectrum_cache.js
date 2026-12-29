@@ -1,6 +1,7 @@
-import { resonanceDebugApiInstall } from "./resonate_debug_flags.js?rev=62152aa99b89";
-import { spectrumFftMaxHzResolve } from "./resonate_spectrum_config.js?rev=62152aa99b89";
-import { measureModeNormalize } from "./resonate_mode_config.js?rev=62152aa99b89";
+import { instrumentPlayedRanges } from "./resonate_instrument_taps.js?rev=7b8b08ed5ec7";
+import { resonanceDebugApiInstall } from "./resonate_debug_flags.js?rev=7b8b08ed5ec7";
+import { spectrumFftMaxHzResolve } from "./resonate_spectrum_config.js?rev=7b8b08ed5ec7";
+import { measureModeNormalize } from "./resonate_mode_config.js?rev=7b8b08ed5ec7";
 const spectraByState = new WeakMap();
 export function captureSpectrumInputs(state, fftMaxHz = spectrumFftMaxHzResolve()) {
     resonanceDebugApiInstall();
@@ -8,6 +9,7 @@ export function captureSpectrumInputs(state, fftMaxHz = spectrumFftMaxHzResolve(
     return { wave: source?.wave || source?.samples, analysis: state.analysisBoundary, signal: state.signalBoundary,
         signature: JSON.stringify({ sampleRate: source?.sampleRate, length: (source?.wave || source?.samples)?.length,
             fullLengthMs: source?.fullLengthMs, timeEndMs: source?.timeMs?.[source.timeMs.length - 1],
+            playedRanges: instrumentPlayedRanges(state),
             primary: rangeSignature(state.viewRangeMs), note: state.measureMode === "played_note" ? rangeSignature(state.noteSelectionRangeMs) : null,
             class: measureModeNormalize(state.measureMode) === "played_note" ? "played-note" : "tap-analysis", fftMaxHz,
             live: Boolean(state.__livePreviewActive), debug: window.ResonanceDebug.show() }) };

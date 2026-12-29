@@ -1,7 +1,7 @@
-import { createRingdownWorkerClient } from "./resonate_ringdown_worker_client.js?rev=62152aa99b89";
-import { peakAnalysisRingdownDataBuild, peakAnalysisRingdownRequestBuild, peakAnalysisWidthHzResolveFromMode } from "./resonate_peak_analysis_panel.js?rev=62152aa99b89";
-import { resolveQForViewModeCards } from "./resonate_q_view_policy.js?rev=62152aa99b89";
-import { qSettingsResolve } from "./resonate_q_settings.js?rev=62152aa99b89";
+import { createRingdownWorkerClient } from "./resonate_ringdown_worker_client.js?rev=7b8b08ed5ec7";
+import { peakAnalysisRingdownDataBuild, peakAnalysisRingdownRequestBuild, peakAnalysisWidthHzResolveFromMode } from "./resonate_peak_analysis_panel.js?rev=7b8b08ed5ec7";
+import { resolveQForViewModeCards } from "./resonate_q_view_policy.js?rev=7b8b08ed5ec7";
+import { qSettingsResolve } from "./resonate_q_settings.js?rev=7b8b08ed5ec7";
 const spectrumFrameIds = new WeakMap();
 let nextSpectrumFrameId = 1;
 export function installRingdownWorkerProvider(state, render, options = {}) {
@@ -41,7 +41,7 @@ export function installRingdownWorkerProvider(state, render, options = {}) {
 }
 function currentRingdownContext(state) {
     return JSON.stringify([state.measureMode, state.peakAnalysisSelectedKey, qSettingsResolve(state).method,
-        state.qAnalysisWindowMs, state.viewRangeMs, state.tapSegments,
+        state.qAnalysisWindowMs, state.viewRangeMs, state.tapSegments, state.playedRanges,
         (state.lastModeCards || []).map(ringdownCardInputs),
         spectrumFrameIdentity(state.lastSpectrum), spectrumFrameIdentity(state.lastSpectrumRaw)]);
 }

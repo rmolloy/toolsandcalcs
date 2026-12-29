@@ -4,6 +4,10 @@ import { resolveQForModeCards, spectralQFromMode, type DecayQFit } from "./reson
 import { qSettingsResolve } from "./resonate_q_settings.js";
 
 export function resolveQForViewModeCards<Card extends ModeCard>(state: Record<string, any>, cards: Card[], fit?: DecayQFit): Card[] {
+  if (state.measureMode === "guitar") {
+    const qSettings = { method: "decay", aggregation: "median" };
+    return resolveQForModeCards({ ...state, qSettings }, cards, fit);
+  }
   if (stockQSettingsAreApplicable(state) && qSettingsResolve(state).method === "decay") return resolveQForModeCards(state, cards, fit);
   if (measureModeNormalize(state.measureMode) === "peak_analysis") return cards.map((card) => resolveSelectedTapCardQ(state, card, fit));
   return cards.map(restoreSpectralCardQ);

@@ -1,7 +1,11 @@
-import { resonanceFftMinSamplesResolve, resonanceFftWindowResolve, resonanceTapAveragingEnabled } from "./resonate_debug_flags.js?rev=62152aa99b89";
+import { independentTaps } from "./resonate_tap_windows.js?rev=7b8b08ed5ec7";
+import { resonanceFftMinSamplesResolve, resonanceFftWindowResolve, resonanceTapAveragingEnabled } from "./resonate_debug_flags.js?rev=7b8b08ed5ec7";
 export async function stageRefreshPreRun(args) {
     const engine = args.fftFactory({});
-    const taps = args.signal.detectTaps(args.wave, args.sampleRate);
+    const candidates = args.signal.detectTaps(args.wave, args.sampleRate);
+    const offset = Math.floor(Math.max(0, args.startMs || 0) / 1000 * args.sampleRate);
+    const played = (args.playedRanges || []).map(({ start, end }) => ({ start: start - offset, end: end - offset }));
+    const taps = independentTaps(candidates, played, args.sampleRate);
     const fftOptions = {
         maxFreq: args.fftMaxHz,
         minFftSamples: resonanceFftMinSamplesResolve(),

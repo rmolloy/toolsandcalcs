@@ -1,5 +1,5 @@
-import "../modal_frequency_shared/modal_analysis/ringdown.js?rev=62152aa99b89";
-import { calculateRingdownFromJob } from "./resonate_ringdown_worker_calculation.js?rev=62152aa99b89";
+import "../modal_frequency_shared/modal_analysis/ringdown.js?rev=7b8b08ed5ec7";
+import { calculateRingdownFromJob } from "./resonate_ringdown_worker_calculation.js?rev=7b8b08ed5ec7";
 export function createRingdownWorkerRequestHandler(math, send) {
     let dataset;
     return (request) => {

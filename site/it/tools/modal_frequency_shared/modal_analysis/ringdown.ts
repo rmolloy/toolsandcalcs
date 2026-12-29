@@ -296,6 +296,7 @@
     fitStartSec,
     fitEndSec,
     initialTau,
+    refineDecayRate = false,
   }: {
     signal: ArrayLike<number>;
     sampleRate: number;
@@ -303,6 +304,7 @@
     fitStartSec: number;
     fitEndSec: number;
     initialTau?: number | null;
+    refineDecayRate?: boolean;
   }): DampedSinusoidFitResult {
     const startIndex = Math.max(0, Math.round(fitStartSec * sampleRate));
     const endIndex = Math.min(signal.length - 1, Math.round(fitEndSec * sampleRate));
@@ -328,6 +330,7 @@
       endIndex,
       initialBest,
       initialFrequencyRadiusHz: frequencyRadiusHz,
+      refineDecayRate,
     });
     if (!best) return { frequencyHz: null, tau: null, r2: null, slope: null };
     return {
@@ -356,6 +359,7 @@
     endIndex,
     initialBest,
     initialFrequencyRadiusHz,
+    refineDecayRate,
   }: {
     signal: ArrayLike<number>;
     sampleRate: number;
@@ -363,17 +367,20 @@
     endIndex: number;
     initialBest: { frequencyHz: number; alpha: number; r2: number } | null;
     initialFrequencyRadiusHz: number;
+    refineDecayRate: boolean;
   }) {
     let best = initialBest;
     let frequencyRadiusHz = initialFrequencyRadiusHz / 4;
-    for (let pass = 0; pass < 3 && best; pass += 1) {
+    const passes = refineDecayRate ? 7 : 3;
+    for (let pass = 0; pass < passes && best; pass += 1) {
+      const alphaRadius = best.alpha * 0.25 / (refineDecayRate ? 4 ** pass : 1);
       best = dampedSinusoidCandidateResolve({
         signal,
         sampleRate,
         startIndex,
         endIndex,
         frequencyCandidates: centeredCandidatesBuild(best.frequencyHz, frequencyRadiusHz, 13),
-        alphaCandidates: centeredCandidatesBuild(best.alpha, best.alpha * 0.25, 13),
+        alphaCandidates: centeredCandidatesBuild(best.alpha, alphaRadius, 13),
       });
       frequencyRadiusHz /= 4;
     }

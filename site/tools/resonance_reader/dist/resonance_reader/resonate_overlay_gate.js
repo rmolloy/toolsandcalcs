@@ -1,4 +1,4 @@
-import { measureModeNormalize } from "./resonate_mode_config.js?rev=62152aa99b89";
+import { measureModeNormalize } from "./resonate_mode_config.js?rev=7b8b08ed5ec7";
 export function overlayToggleShouldRender(el) {
     return Boolean(el?.checked);
 }

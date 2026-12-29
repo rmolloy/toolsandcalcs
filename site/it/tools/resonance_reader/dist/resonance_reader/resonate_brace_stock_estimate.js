@@ -1,5 +1,5 @@
-import { braceStockMaterialBuildFromMeasurements, braceStockMeasurementsValid, } from "./resonate_brace_stock_material.js?rev=62152aa99b89";
-import { stockLongConfirmationResolve } from "./resonate_stock_long_confirmation.js?rev=62152aa99b89";
+import { braceStockMaterialBuildFromMeasurements, braceStockMeasurementsValid, } from "./resonate_brace_stock_material.js?rev=7b8b08ed5ec7";
+import { stockLongConfirmationResolve } from "./resonate_stock_long_confirmation.js?rev=7b8b08ed5ec7";
 export function braceStockEstimateResolveFromState(state) {
     const measurements = state.braceStockMeasurements;
     if (!measurements || !braceStockMeasurementsValid(measurements)) {
