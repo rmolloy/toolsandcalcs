@@ -3,6 +3,9 @@ import { noteWindowRangeBuildFromSlice, noteWindowSliceFindByTime, noteSelection
 import { resolveColorHexFromRole, resolveColorRgbaFromRole } from "./resonate_color_roles.js";
 import { measureModeNormalize } from "./resonate_mode_config.js";
 import { resonanceLocalizedMessages } from "./resonate_localized_messages.js";
+import { possibleClipping } from "./resonate_clipping.js";
+import { renderClippingWarning } from "./resonate_clipping_warning.js";
+import { tapIndexesInAnalysisWindow } from "./resonate_q_measurement.js";
 import { renderWaveformPlot } from "./resonate_waveform_plot.js";
 import { primaryRangeAutoSelectFromState, waveDurationMsResolve, fallbackWindowMsResolve, contiguousRangeClusterBestBuild, TAP_CLUSTER_OUTLIER_MAX_RATIO, TAP_CLUSTER_OUTLIER_MIN_RATIO, } from "./resonate_primary_range_auto.js";
 export { primaryRangeAutoSelectFromState };
@@ -853,6 +856,8 @@ function waveSemitoneNameResolve(semitone) {
 }
 export function renderWaveform(slice, deps) {
     waveformAutoRangesApplyToState(slice, deps.state);
+    const taps = tapIndexesInAnalysisWindow(deps.state).map(index => deps.state.tapSegments[index]);
+    renderClippingWarning(possibleClipping(deps.state.currentWave, taps), resonanceLocalizedMessages);
     const handlers = waveformRangeHandlersBuild(deps);
     makeWaveNavigatorPlot(slice, deps, handlers.onPrimaryRangeChange, handlers.onNoteSelectionRangeChange);
 }

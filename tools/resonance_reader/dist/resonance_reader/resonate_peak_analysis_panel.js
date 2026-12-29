@@ -1,3 +1,4 @@
+import { decayEvents, instrumentPlayedRanges } from "./resonate_instrument_taps.js";
 import { analyzeObservedRingdown } from "./resonate_ringdown_observed.js";
 import { peakAnalysisSourceMeasureModeResolve } from "./resonate_mode_config.js";
 import { refineParabolicPeak } from "./resonate_mode_detection.js";
@@ -126,7 +127,7 @@ export function peakAnalysisRingdownDataBuild(state, selectedMode) {
 function peakAnalysisRingdownFitReuse(state, selectedMode, input, api, adaptive) {
     return reuseRingdownFit(input.wave, [
         api.analyzeModeRingdown, api.transformComplex, api.fitDampedSinusoid, adaptive,
-        input.wave.length, input.provenance.sampleRate, JSON.stringify(state.tapSegments || []),
+        input.wave.length, input.provenance.sampleRate, JSON.stringify(decayEvents(state)),
         JSON.stringify(peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq)),
         adaptive ? null : JSON.stringify(peakAnalysisSpectrumReadFromState(state)),
     ], JSON.stringify([selectedMode.freq, input.selectedStart, input.provenance]), () => peakAnalysisRingdownFitCalculate(state, selectedMode, input, api, adaptive));
@@ -160,7 +161,7 @@ function peakAnalysisAdaptiveDataBuild(state, selectedMode, input, api) {
         buffer: input.buffer, wave: input.wave, sampleRate: input.provenance.sampleRate,
         targetFrequencyHz: selectedMode.freq, spectralWidthHz: input.provenance.bandwidthHz,
         neighborFrequencies: peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq),
-        taps: state.tapSegments || [], selectedStart: input.selectedStart, onsetSec: input.onsetSec,
+        taps: decayEvents(state), selectedStart: input.selectedStart, onsetSec: input.onsetSec,
     }, api);
     return { result, provenance: input.provenance };
 }
@@ -181,7 +182,7 @@ export function peakAnalysisRingdownRequestBuild(state, selectedMode) {
         targetFrequencyHz: selectedMode.freq,
         spectralWidthHz: window.provenance.bandwidthHz,
         neighborFrequencies: peakAnalysisNeighborFrequenciesRead(state, selectedMode.freq),
-        taps: state.tapSegments || [], selectedStart: window.selectedStart, onsetSec: window.onsetSec,
+        taps: decayEvents(state), selectedStart: window.selectedStart, onsetSec: window.onsetSec,
         startSample: window.startSample, sampleCount: window.provenance.sampleCount,
         ...(adaptive ? {} : { spectrum: peakAnalysisSpectrumReadFromState(state) }),
     };
@@ -983,7 +984,9 @@ function peakAnalysisTapWindowResolve(state, sampleRate) {
         if (!tap)
             continue;
         const nextTap = peakAnalysisTapWindowBuild(taps[index + 1], index + 1, sampleRate);
-        return { ...tap, nextStart: nextTap?.start ?? null };
+        const pluck = instrumentPlayedRanges(state).find(range => range.start > tap.start);
+        const next = Math.min(nextTap?.start ?? Infinity, pluck?.start ?? Infinity);
+        return { ...tap, nextStart: Number.isFinite(next) ? next : null };
     }
     return null;
 }

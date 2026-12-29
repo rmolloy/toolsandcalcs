@@ -1,3 +1,4 @@
+import { resonanceModeCardHtml } from "../common/resonance_mode_card.js";
 import { overlayToggleShouldRender } from "./resonate_overlay_gate.js";
 import { peakAnalysisSourceMeasureModeResolve } from "./resonate_mode_config.js";
 import { resonanceLocalizedMessages } from "./resonate_localized_messages.js";
@@ -19,12 +20,6 @@ function modeCardAddCustomHtmlBuild() {
   `;
 }
 function modeCardFormattersBuild() {
-    const formatCents = (c) => {
-        if (!Number.isFinite(c))
-            return "—";
-        const sign = modeCentsSignPrefixFromValue(c);
-        return `${sign}${modeCentsRoundedValue(c)}¢`;
-    };
     const formatProximity = (c) => {
         if (!Number.isFinite(c))
             return null;
@@ -32,18 +27,12 @@ function modeCardFormattersBuild() {
         return modeProximityLabelBuildFromAbsCents(abs);
     };
     const formatQ = (q) => modeQLabelBuildFromValue(q);
-    return { formatCents, formatProximity, formatQ };
+    return { formatProximity, formatQ };
 }
 function modeQLabelBuildFromValue(q) {
     if (!Number.isFinite(q))
         return "Q —";
     return `Q ${Math.round(q)}`;
-}
-function modeCentsSignPrefixFromValue(cents) {
-    return cents >= 0 ? "+" : "";
-}
-function modeCentsRoundedValue(cents) {
-    return Math.round(cents);
 }
 const MODE_PROXIMITY_TIERS = [
     { limit: 10, label: resonanceLocalizedMessages.modeCardsWolfLikely, tone: "high" },
@@ -60,21 +49,14 @@ function modeProximityLabelTextFromTier(label) {
     return resonanceLocalizedMessages.modeCardsWolfTemplate.replace("{likelihood}", label);
 }
 function modeCardHtmlBuildFromMode(m, deps, editingKey, formatters) {
-    const { formatCents, formatProximity, formatQ } = formatters;
-    const proximity = modeCardProximityFromMode(m, formatProximity);
-    return `
-    <div class="${modeCardClassBuildFromMode(m, deps.state)}" data-mode="${m.key}">
-      ${modeCardHeaderHtmlBuildFromMode(m, deps)}
-      ${modeCardBodyHtmlBuildFromMode(m, editingKey, proximity, formatCents, formatQ)}
-    </div>
-  `;
-}
-function modeCardProximityFromMode(m, formatProximity) {
-    return formatProximity(m.cents);
-}
-function modeCardClassBuildFromMode(m, state) {
-    const base = m.kind === "custom" ? "mode-card mode-custom" : `mode-card mode-${m.key}`;
-    return state.peakAnalysisSelectedKey === m.key ? `${base} is-analysis-selected` : base;
+    const proximity = formatters.formatProximity(m.cents);
+    return resonanceModeCardHtml({
+        key: m.key, custom: m.kind === "custom", selected: deps.state.peakAnalysisSelectedKey === m.key,
+        frequency: m.freq, note: m.note, cents: m.cents,
+        headerHtml: modeCardHeaderHtmlBuildFromMode(m, deps),
+        behaviorHtml: modeBehaviorHtmlBuildFromMode(m, proximity, formatters.formatQ),
+        targetHtml: modeTargetHtmlBuildFromMode(m, editingKey),
+    });
 }
 function modeCardHeaderHtmlBuildFromMode(m, deps) {
     return `${modeCardActionHtmlBuildFromMode(m)}${modeTitleHtmlBuildFromMode(m, deps)}`;
@@ -84,34 +66,6 @@ function modeCardActionHtmlBuildFromMode(m) {
         return `<button class="mode-card-delete" type="button" data-mode="${m.key}" title="${resonanceLocalizedMessages.modeCardsDeleteCustomTitle}">X</button>`;
     }
     return `<div class="pencil" title="${resonanceLocalizedMessages.modeCardsReassignPeakTitle}">✎</div>`;
-}
-function modeCardBodyHtmlBuildFromMode(m, editingKey, proximity, formatCents, formatQ) {
-    return `
-    <div class="mode-primary-row">${modePrimaryHtmlBuildFromMode(m, formatCents)}</div>
-    <div class="mode-behavior">${modeBehaviorHtmlBuildFromMode(m, proximity, formatQ)}</div>
-    <div class="mode-target">${modeTargetHtmlBuildFromMode(m, editingKey)}</div>
-  `;
-}
-function modePrimaryHtmlBuildFromMode(m, formatCents) {
-    const value = Number.isFinite(m.freq) ? m.freq.toFixed(1) : "—";
-    const noteLabel = m.note || "—";
-    const cents = formatCents(m.cents);
-    return `
-    <table class="mode-primary-table" role="presentation">
-      <tr>
-        <td class="mode-primary-value">
-          ${value}
-        </td>
-        <td class="mode-primary-meta">
-          <div class="mode-primary-note">
-            <span class="mode-note-name">${noteLabel}</span>
-            <span class="mode-note-cents ${modeNoteCentsClassFromValue(m.cents)}">${cents}</span>
-          </div>
-          <div class="mode-primary-unit"><span class="mode-unit">Hz</span></div>
-        </td>
-      </tr>
-    </table>
-  `;
 }
 function modeOverrideResetHtmlBuildFromMode(m) {
     if (!Number.isFinite(m.peakOverrideHz))
@@ -164,9 +118,6 @@ function modeTitleHtmlBuildFromCustomMode(m) {
     </h3>
   `;
 }
-function modeNoteCentsClassFromValue(cents) {
-    return (cents ?? 0) >= 0 ? "positive" : "negative";
-}
 function modeBehaviorHtmlBuildFromMode(m, proximity, formatQ) {
     if (m.isPeak === false) {
         return `<span class="behavior">${resonanceLocalizedMessages.modeCardsNoPeak}</span>`;
@@ -174,6 +125,13 @@ function modeBehaviorHtmlBuildFromMode(m, proximity, formatQ) {
     const wolf = proximity ? ` • ${proximity.label}` : "";
     if (m.qEvidence?.pending)
         return `<span class="behavior" aria-busy="true">Q …${wolf}</span>`;
+    if (m.qEvidence?.aggregation === "median") {
+        const taps = m.qEvidence.taps;
+        const accepted = taps.filter(tap => Number.isFinite(tap.q) && tap.q > 0).length;
+        const median = document.querySelector("#settings_q_aggregation option[value=median]")?.textContent || "";
+        const proximityLine = proximity ? `<br>${proximity.label}` : "";
+        return `<span class="behavior">${median} ${formatQ(m.q)} · ${accepted}/${taps.length}${proximityLine}</span>`;
+    }
     return `<span class="behavior">${formatQ(m.q)}${wolf}</span>`;
 }
 function modeTargetHtmlBuildFromMode(m, editingKey) {

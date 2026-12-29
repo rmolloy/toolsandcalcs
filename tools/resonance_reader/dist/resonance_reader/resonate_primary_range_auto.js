@@ -1,3 +1,5 @@
+import { instrumentPlayedRanges } from "./resonate_instrument_taps.js";
+import { independentTaps } from "./resonate_tap_windows.js";
 // The part of a recording the Resonance Reader analyses when the luthier has not chosen one: the run of
 // taps it found, or the start of the recording when it found none.
 const TAP_CLUSTER_GAP_MS = 950;
@@ -9,7 +11,8 @@ const FALLBACK_WINDOW_RATIO = 0.22;
 export function primaryRangeAutoSelectFromState(slice, state) {
     if (state.viewRangeMs)
         return null;
-    const taps = Array.isArray(state.tapSegments) ? state.tapSegments : [];
+    const candidates = Array.isArray(state.tapSegments) ? state.tapSegments : [];
+    const taps = independentTaps(candidates, instrumentPlayedRanges(state), slice?.sampleRate);
     if (!taps.length)
         return fallbackRangeOnLeftFromDuration(waveDurationMsResolve(state, slice));
     const ranges = taps

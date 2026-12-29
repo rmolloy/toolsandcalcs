@@ -2,6 +2,10 @@ import { measureModeNormalize } from "./resonate_mode_config.js";
 import { resolveQForModeCards, spectralQFromMode } from "./resonate_q_measurement.js";
 import { qSettingsResolve } from "./resonate_q_settings.js";
 export function resolveQForViewModeCards(state, cards, fit) {
+    if (state.measureMode === "guitar") {
+        const qSettings = { method: "decay", aggregation: "median" };
+        return resolveQForModeCards({ ...state, qSettings }, cards, fit);
+    }
     if (stockQSettingsAreApplicable(state) && qSettingsResolve(state).method === "decay")
         return resolveQForModeCards(state, cards, fit);
     if (measureModeNormalize(state.measureMode) === "peak_analysis")

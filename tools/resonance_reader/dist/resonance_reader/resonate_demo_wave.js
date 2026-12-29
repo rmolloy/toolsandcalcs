@@ -25,7 +25,7 @@ function demoWaveBuildFromPeaks(peaksHz, sampleLengthMs) {
         timeMs[i] = t * 1000;
         wave[i] = demoWaveSampleBuildFromTime(t, i, normalizedPeaks, decayFast, decaySlow);
     }
-    return { timeMs, wave, sampleRate };
+    return { isDemo: true, timeMs, wave, sampleRate };
 }
 function demoWaveSampleBuildFromTime(t, idx, peaksHz, decayFast, decaySlow) {
     let sample = 0;
